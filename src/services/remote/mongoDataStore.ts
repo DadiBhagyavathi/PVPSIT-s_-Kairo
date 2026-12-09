@@ -1,0 +1,90 @@
+import { KairoDataStore } from '@/services/repositories';
+import { PrintPricingConfig, PvpsitPortalData } from '@/types';
+
+async function apiGet<T>(collection: string): Promise<T[]> {
+  const res = await fetch(`/api/${collection}`);
+  if (!res.ok) {
+    throw new Error(`GET /api/${collection} failed (${res.status})`);
+  }
+  return (await res.json()) as T[];
+}
+
+async function apiPut<T>(collection: string, items: T[]): Promise<void> {
+  const res = await fetch(`/api/${collection}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(items),
+  });
+  if (!res.ok) {
+    throw new Error(`PUT /api/${collection} failed (${res.status})`);
+  }
+}
+
+export async function checkMongoHealth(): Promise<{ ok: boolean; database?: string; backend?: string }> {
+  try {
+    const res = await fetch('/api/health');
+    if (!res.ok) return { ok: false };
+    return (await res.json()) as { ok: boolean; database?: string; backend?: string };
+  } catch {
+    return { ok: false };
+  }
+}
+
+export async function fetchPvpsitPortalSnapshot(): Promise<PvpsitPortalData | null> {
+  try {
+    const res = await fetch('/api/portal/pvpsit');
+    if (!res.ok) return null;
+    return (await res.json()) as PvpsitPortalData;
+  } catch {
+    return null;
+  }
+}
+
+export async function triggerPvpsitPortalSync(): Promise<PvpsitPortalData> {
+  const res = await fetch('/api/portal/pvpsit/sync', { method: 'POST' });
+  if (!res.ok) {
+    throw new Error(`Sync failed (${res.status})`);
+  }
+  return (await res.json()) as PvpsitPortalData;
+}
+
+export const mongoDataStore: KairoDataStore = {
+  catalog: {
+    getBooks: () => apiGet('books'),
+    saveBooks: (books) => apiPut('books', books),
+    getCopies: () => apiGet('copies'),
+    saveCopies: (copies) => apiPut('copies', copies),
+    getLoans: () => apiGet('loans'),
+    saveLoans: (loans) => apiPut('loans', loans),
+  },
+  documents: {
+    getDocuments: () => apiGet('documents'),
+    saveDocuments: (docs) => apiPut('documents', docs),
+    getDigitalResources: () => apiGet('digital_resources'),
+    saveDigitalResources: (resources) => apiPut('digital_resources', resources),
+  },
+  operations: {
+    getPrintJobs: () => apiGet('print_jobs'),
+    savePrintJobs: (jobs) => apiPut('print_jobs', jobs),
+    getPrintPricing: async () => {
+      const list = await apiGet<PrintPricingConfig>('print_pricing');
+      return list[0] ?? { bwSingle: 2, bwDouble: 1.5, colorSingle: 8, colorDouble: 7 };
+    },
+    savePrintPricing: (config) => apiPut('print_pricing', [config]),
+    getSeats: () => apiGet('study_spaces'),
+    getBookings: () => apiGet('bookings'),
+    saveBookings: (bookings) => apiPut('bookings', bookings),
+    getNotifications: () => apiGet('notifications'),
+    saveNotifications: (items) => apiPut('notifications', items),
+    getStaff: () => apiGet('staff'),
+    saveStaff: (staff) => apiPut('staff', staff),
+    getReadingList: () => apiGet('reading_list'),
+    saveReadingList: (items) => apiPut('reading_list', items),
+  },
+  async resetAll() {
+    const res = await fetch('/api/reset', { method: 'POST' });
+    if (!res.ok) {
+      throw new Error(`POST /api/reset failed (${res.status})`);
+    }
+  },
+};

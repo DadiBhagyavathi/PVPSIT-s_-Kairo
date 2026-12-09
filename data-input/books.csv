@@ -1,0 +1,19 @@
+bookId,title,author,isbn,edition,category,subject,branch,semester,ddc,year
+BK-001,Introduction to Algorithms (Sample),Thomas H. Cormen;Charles E. Leiserson;Ronald L. Rivest;Clifford Stein,978-0262046305,4th Edition,Core Textbook,Algorithms & Data Structures,CSE,3,005.1,2022
+BK-002,Effective Java (Sample),Joshua Bloch,978-0134685991,3rd Edition,Core Textbook,Object-Oriented Programming,CSE,4,005.133,2018
+BK-003,Designing Data-Intensive Applications (Sample),Martin Kleppmann,978-1492040347,1st Edition,Reference,Distributed Systems,CSE,6,005.74,2017
+BK-004,Clean Code (Sample),Robert C. Martin,978-0132350884,1st Edition,Reference,Software Engineering,IT,5,005.1,2008
+BK-005,Pattern Recognition and Machine Learning (Sample),Christopher M. Bishop,978-0387310732,1st Edition,Core Textbook,Machine Learning,CSM,6,006.31,2006
+BK-006,Deep Learning (Sample),Ian Goodfellow;Yoshua Bengio;Aaron Courville,978-0262035613,1st Edition,Reference,Neural Networks,CSM,7,006.32,2016
+BK-007,Introduction to Linear Algebra (Sample),Gilbert Strang,978-0980232776,6th Edition,Core Textbook,Linear Algebra,All Branches,2,512.5,2023
+BK-008,Signals and Systems (Sample),Alan V. Oppenheim;Alan S. Willsky,978-0138147570,2nd Edition,Core Textbook,Signals & Systems,ECE,3,621.382,1996
+BK-009,Operating System Concepts (Sample),Abraham Silberschatz;Peter B. Galvin;Greg Gagne,978-0134093413,10th Edition,Core Textbook,Operating Systems,CSE,4,005.43,2018
+BK-010,Computer Networking: A Top-Down Approach (Sample),James F. Kurose;Keith W. Ross,978-0133594140,8th Edition,Core Textbook,Computer Networks,CSE,5,004.6,2020
+BK-011,Microelectronic Circuits (Sample),Adel S. Sedra;Kenneth C. Smith,978-0190853464,8th Edition,Core Textbook,Analog Electronics,ECE,4,621.381,2020
+BK-012,Power System Analysis (Sample),John J. Grainger;William D. Stevenson,978-0070612938,1st Edition,Core Textbook,Power Systems,EEE,5,621.31,1994
+BK-013,GATE CSE Topic-wise Solved Papers (Sample),Made Easy Editorial,978-9388137119,2026 Edition,Competitive Exam,GATE CSE,CSE,7,004.076,2026
+BK-014,GATE ECE & ESE Reference Compendium (Sample),ACE Engineering Academy,978-9352839100,2026 Edition,Competitive Exam,GATE ECE & ESE,ECE,7,621.38076,2026
+BK-015,GATE EEE Power & Machines Guide (Sample),G.K. Publications,978-9356812246,2026 Edition,Competitive Exam,GATE EEE,EEE,7,621.3076,2026
+BK-016,Indian Polity & Governance for UPSC / APPSC (Sample),M. Laxmikanth,978-9355325310,7th Edition,Competitive Exam,UPSC & APPSC,All Branches,8,342.54,2024
+BK-017,Quantitative Aptitude & Verbal Prep for GRE / CAT (Sample),Arun Sharma,978-9355321985,10th Edition,Competitive Exam,GRE & CAT,All Branches,7,510.76,2024
+BK-018,Engineering Thermodynamics (Sample),P.K. Nag,978-9352606429,6th Edition,Core Textbook,Thermodynamics,ME,3,621.4021,2017

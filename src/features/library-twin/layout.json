@@ -1,0 +1,249 @@
+{
+  "floorName": "PVPSIT Central Library · Floor 1 (Prototype Map — Not an Architectural Survey)",
+  "floorNumber": 1,
+  "isPrototype": true,
+  "width": 900,
+  "height": 580,
+  "metersPerUnit": 0.04,
+  "zones": [
+    {
+      "id": "ZONE-READING",
+      "name": "Reading Section (175 Seats)",
+      "kind": "reading",
+      "x": 45,
+      "y": 24,
+      "width": 520,
+      "height": 95,
+      "color": "#eff6ff",
+      "borderColor": "#bfdbfe"
+    },
+    {
+      "id": "ZONE-NEWSPAPER",
+      "name": "Newspaper & Periodicals Section",
+      "kind": "newspaper",
+      "x": 585,
+      "y": 24,
+      "width": 270,
+      "height": 95,
+      "color": "#fefce8",
+      "borderColor": "#fde047"
+    },
+    {
+      "id": "ZONE-A",
+      "name": "CSE & IT Stacks",
+      "kind": "stacks",
+      "x": 45,
+      "y": 145,
+      "width": 250,
+      "height": 150,
+      "color": "#eef2ff",
+      "borderColor": "#c7d2fe"
+    },
+    {
+      "id": "ZONE-B",
+      "name": "AI & Math Stacks",
+      "kind": "stacks",
+      "x": 345,
+      "y": 145,
+      "width": 220,
+      "height": 150,
+      "color": "#f5f3ff",
+      "borderColor": "#ddd6fe"
+    },
+    {
+      "id": "ZONE-REFERENCE",
+      "name": "Reference & Competitive Exam Section",
+      "kind": "reference",
+      "x": 595,
+      "y": 145,
+      "width": 260,
+      "height": 150,
+      "color": "#fdf4ff",
+      "borderColor": "#e9d5ff"
+    },
+    {
+      "id": "ZONE-C",
+      "name": "ECE, EEE & ME Stacks",
+      "kind": "stacks",
+      "x": 45,
+      "y": 325,
+      "width": 310,
+      "height": 115,
+      "color": "#ecfdf5",
+      "borderColor": "#a7f3d0"
+    },
+    {
+      "id": "ZONE-DIGITAL",
+      "name": "Digital Library & E-Print Zone",
+      "kind": "digital",
+      "x": 595,
+      "y": 325,
+      "width": 260,
+      "height": 115,
+      "color": "#f0f9ff",
+      "borderColor": "#bae6fd"
+    }
+  ],
+  "aisles": [
+    { "id": "AISLE-MAIN-NS", "label": "Central Spine Aisle", "x1": 320, "y1": 125, "x2": 320, "y2": 510 },
+    { "id": "AISLE-MID-EW", "label": "Mid Cross Aisle", "x1": 45, "y1": 310, "x2": 855, "y2": 310 }
+  ],
+  "racks": [
+    {
+      "id": "RACK-A1",
+      "label": "Rack A1",
+      "floor": 1,
+      "zone": "CSE & IT Stacks",
+      "subjectRange": "Algorithms, Java & Networking (DDC 004–005.2)",
+      "x": 70,
+      "y": 182,
+      "width": 100,
+      "height": 34,
+      "shelves": ["S1", "S2", "S3"],
+      "waypointId": "WP-A1"
+    },
+    {
+      "id": "RACK-A2",
+      "label": "Rack A2",
+      "floor": 1,
+      "zone": "CSE & IT Stacks",
+      "subjectRange": "Distributed Systems, OS & SE (DDC 005.4–005.8)",
+      "x": 70,
+      "y": 240,
+      "width": 100,
+      "height": 34,
+      "shelves": ["S1", "S2", "S3"],
+      "waypointId": "WP-A2"
+    },
+    {
+      "id": "RACK-B1",
+      "label": "Rack B1",
+      "floor": 1,
+      "zone": "AI & Math Stacks",
+      "subjectRange": "Machine Learning & Deep Learning (DDC 006.3)",
+      "x": 370,
+      "y": 182,
+      "width": 100,
+      "height": 34,
+      "shelves": ["S1", "S2", "S3"],
+      "waypointId": "WP-B1"
+    },
+    {
+      "id": "RACK-B2",
+      "label": "Rack B2",
+      "floor": 1,
+      "zone": "AI & Math Stacks",
+      "subjectRange": "Linear Algebra & Applied Math (DDC 510–519)",
+      "x": 370,
+      "y": 240,
+      "width": 100,
+      "height": 34,
+      "shelves": ["S1", "S2", "S3"],
+      "waypointId": "WP-B2"
+    },
+    {
+      "id": "RACK-C1",
+      "label": "Rack C1",
+      "floor": 1,
+      "zone": "ECE, EEE & ME Stacks",
+      "subjectRange": "Signals, Analog & VLSI (DDC 621.38)",
+      "x": 70,
+      "y": 365,
+      "width": 100,
+      "height": 34,
+      "shelves": ["S1", "S2", "S3"],
+      "waypointId": "WP-C1"
+    },
+    {
+      "id": "RACK-C2",
+      "label": "Rack C2",
+      "floor": 1,
+      "zone": "ECE, EEE & ME Stacks",
+      "subjectRange": "Power Systems & Thermodynamics (DDC 621.3–621.4)",
+      "x": 200,
+      "y": 365,
+      "width": 100,
+      "height": 34,
+      "shelves": ["S1", "S2", "S3"],
+      "waypointId": "WP-C2"
+    },
+    {
+      "id": "RACK-R1",
+      "label": "Rack R1",
+      "floor": 1,
+      "zone": "Reference & Competitive Exam Section",
+      "subjectRange": "GATE CSE / ECE / EEE & ESE Compendiums",
+      "x": 620,
+      "y": 182,
+      "width": 105,
+      "height": 34,
+      "shelves": ["S1", "S2", "S3"],
+      "waypointId": "WP-R1"
+    },
+    {
+      "id": "RACK-R2",
+      "label": "Rack R2",
+      "floor": 1,
+      "zone": "Reference & Competitive Exam Section",
+      "subjectRange": "UPSC, APPSC, GRE & CAT Reference",
+      "x": 620,
+      "y": 240,
+      "width": 105,
+      "height": 34,
+      "shelves": ["S1", "S2", "S3"],
+      "waypointId": "WP-R2"
+    }
+  ],
+  "landmarks": [
+    {
+      "id": "LM-ENTRANCE",
+      "label": "Main Entrance",
+      "kind": "entrance",
+      "x": 450,
+      "y": 532,
+      "waypointId": "WP-ENTRANCE"
+    },
+    {
+      "id": "LM-HELP",
+      "label": "Help Desk / Circulation",
+      "kind": "desk",
+      "x": 450,
+      "y": 460,
+      "waypointId": "WP-LOBBY"
+    },
+    {
+      "id": "LM-EPRINT",
+      "label": "E-Print Kiosk",
+      "kind": "kiosk",
+      "x": 670,
+      "y": 405,
+      "waypointId": "WP-DIGITAL"
+    },
+    {
+      "id": "LM-NEWSPAPER",
+      "label": "Newspaper Stand",
+      "kind": "desk",
+      "x": 720,
+      "y": 78,
+      "waypointId": "WP-SPINE-N"
+    }
+  ],
+  "waypoints": [
+    { "id": "WP-ENTRANCE", "x": 450, "y": 510, "label": "Main Entrance Gate", "neighbors": ["WP-LOBBY"] },
+    { "id": "WP-LOBBY", "x": 450, "y": 440, "label": "Help Desk & Circulation Spine", "neighbors": ["WP-ENTRANCE", "WP-SPINE-MID", "WP-C2", "WP-DIGITAL"] },
+    { "id": "WP-SPINE-MID", "x": 450, "y": 310, "label": "Central Atrium Junction", "neighbors": ["WP-LOBBY", "WP-SPINE-N", "WP-A-AISLE", "WP-B-AISLE", "WP-R-AISLE"] },
+    { "id": "WP-SPINE-N", "x": 450, "y": 130, "label": "Reading & Newspaper Corridor", "neighbors": ["WP-SPINE-MID"] },
+    { "id": "WP-A-AISLE", "x": 220, "y": 310, "label": "CSE & IT Stacks Aisle", "neighbors": ["WP-SPINE-MID", "WP-A2", "WP-A1"] },
+    { "id": "WP-A1", "x": 200, "y": 199, "label": "Rack A1 Front", "neighbors": ["WP-A-AISLE", "WP-A2"] },
+    { "id": "WP-A2", "x": 200, "y": 257, "label": "Rack A2 Front", "neighbors": ["WP-A-AISLE", "WP-A1"] },
+    { "id": "WP-B-AISLE", "x": 500, "y": 310, "label": "AI & Math Stacks Aisle", "neighbors": ["WP-SPINE-MID", "WP-B2", "WP-B1"] },
+    { "id": "WP-B1", "x": 495, "y": 199, "label": "Rack B1 Front", "neighbors": ["WP-B-AISLE", "WP-B2"] },
+    { "id": "WP-B2", "x": 495, "y": 257, "label": "Rack B2 Front", "neighbors": ["WP-B-AISLE", "WP-B1"] },
+    { "id": "WP-R-AISLE", "x": 575, "y": 310, "label": "Reference & Exam Aisle", "neighbors": ["WP-SPINE-MID", "WP-R2", "WP-R1"] },
+    { "id": "WP-R1", "x": 595, "y": 199, "label": "Rack R1 Front", "neighbors": ["WP-R-AISLE", "WP-R2"] },
+    { "id": "WP-R2", "x": 595, "y": 257, "label": "Rack R2 Front", "neighbors": ["WP-R-AISLE", "WP-R1"] },
+    { "id": "WP-C2", "x": 250, "y": 345, "label": "Rack C2 Front", "neighbors": ["WP-LOBBY", "WP-C1"] },
+    { "id": "WP-C1", "x": 120, "y": 345, "label": "Rack C1 Front", "neighbors": ["WP-C2"] },
+    { "id": "WP-DIGITAL", "x": 670, "y": 380, "label": "Digital Library & E-Print Zone", "neighbors": ["WP-LOBBY"] }
+  ]
+}
