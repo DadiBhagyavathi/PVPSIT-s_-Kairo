@@ -35,9 +35,14 @@ export const PvpsitPortalPage: React.FC = () => {
     try {
       const fresh = await triggerPvpsitPortalSync();
       setData(fresh);
-      notify('Live data synced from PVPSIT Central Library portal.', 'success');
+      notify(
+        fresh.source === 'live-portal'
+          ? 'Live data synced from PVPSIT Central Library portal.'
+          : 'Official site unreachable right now — refreshed cached PVPSIT baseline.',
+        fresh.source === 'live-portal' ? 'success' : 'info'
+      );
     } catch {
-      notify('Unable to reach pvpsiddhartha.ac.in right now.', 'warning');
+      notify('Unable to reach backend sync API right now.', 'warning');
     } finally {
       setSyncing(false);
     }
@@ -47,7 +52,7 @@ export const PvpsitPortalPage: React.FC = () => {
     return (
       <Card>
         <div style={{ padding: '24px', textAlign: 'center', color: 'var(--text-muted)' }}>
-          Loading live PVPSIT Central Library data...
+          Loading PVPSIT Central Library data...
         </div>
       </Card>
     );
@@ -82,7 +87,7 @@ export const PvpsitPortalPage: React.FC = () => {
                 borderRadius: '50%',
                 objectFit: 'cover',
                 border: '2px solid var(--border)',
-                background: '#fff',
+                background: 'var(--surface)',
               }}
             />
           )}
@@ -109,11 +114,14 @@ export const PvpsitPortalPage: React.FC = () => {
       </div>
 
       <div style={{ display: 'grid', gap: '20px' }}>
-        {/* Holdings Grid */}
         <Card
           title="Library Holdings & Infrastructure"
-          subtitle="Live numbers parsed from the official PVPSIT Central Library portal"
-          action={<Badge tone="success">Live Portal API</Badge>}
+          subtitle="Holdings & operational data for the PVPSIT Central Library"
+          action={
+            <Badge tone={data.source === 'live-portal' ? 'success' : 'info'}>
+              {data.source === 'live-portal' ? 'Live Portal API' : 'Cached Baseline'}
+            </Badge>
+          }
         >
           <div className="kairo-grid kairo-grid-4">
             {data.holdings.map((item) => (
@@ -123,7 +131,7 @@ export const PvpsitPortalPage: React.FC = () => {
                   padding: '12px 14px',
                   borderRadius: '10px',
                   border: '1px solid var(--border)',
-                  background: '#f8fafc',
+                  background: 'var(--surface-muted)',
                 }}
               >
                 <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{item.label}</div>
@@ -135,7 +143,6 @@ export const PvpsitPortalPage: React.FC = () => {
           </div>
         </Card>
 
-        {/* About + Timings + e-Resources */}
         <div className="kairo-grid kairo-grid-2">
           <Card title="About Central Library" subtitle={data.classification}>
             <div style={{ display: 'grid', gap: '10px', fontSize: '13.5px', lineHeight: 1.6, color: 'var(--text-muted)' }}>
@@ -162,7 +169,7 @@ export const PvpsitPortalPage: React.FC = () => {
                       justifyContent: 'space-between',
                       padding: '8px 12px',
                       borderRadius: '8px',
-                      background: '#f8fafc',
+                      background: 'var(--surface-muted)',
                     }}
                   >
                     <span style={{ fontWeight: 600 }}>{t.label}</span>
@@ -197,10 +204,9 @@ export const PvpsitPortalPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Staff @ Library */}
         <Card
           title="Staff @ Central Library"
-          subtitle="Official PVPSIT library personnel synced from portal"
+          subtitle="PVPSIT library personnel directory"
           action={
             <Badge tone="primary">
               <Users size={12} /> {data.staff.length} Staff Members
@@ -218,7 +224,7 @@ export const PvpsitPortalPage: React.FC = () => {
                   padding: '14px',
                   borderRadius: '12px',
                   border: '1px solid var(--border)',
-                  background: '#fff',
+                  background: 'var(--surface)',
                 }}
               >
                 {member.photoUrl ? (
@@ -242,8 +248,9 @@ export const PvpsitPortalPage: React.FC = () => {
                       {member.qualification}
                     </div>
                   )}
-                  <div style={{ marginTop: '6px' }}>
+                  <div style={{ marginTop: '6px', display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                     <Badge tone="primary">{member.role}</Badge>
+                    <Badge tone={member.status === 'on-duty' ? 'success' : 'neutral'}>{member.status}</Badge>
                   </div>
                 </div>
               </div>
@@ -251,7 +258,6 @@ export const PvpsitPortalPage: React.FC = () => {
           </div>
         </Card>
 
-        {/* Gallery */}
         {data.galleryUrls && data.galleryUrls.length > 0 && (
           <Card title="Central Library Gallery" subtitle="Photos from pvpsiddhartha.ac.in">
             <div className="kairo-grid kairo-grid-3">

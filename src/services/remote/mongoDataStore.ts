@@ -20,11 +20,31 @@ async function apiPut<T>(collection: string, items: T[]): Promise<void> {
   }
 }
 
-export async function checkMongoHealth(): Promise<{ ok: boolean; database?: string; backend?: string }> {
+export async function apiPost<TResponse>(path: string, body?: unknown): Promise<TResponse> {
+  const res = await fetch(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error((data as { error?: string }).error || `POST ${path} failed (${res.status})`);
+  }
+  return data as TResponse;
+}
+
+export interface ApiHealthResponse {
+  ok: boolean;
+  database?: string;
+  backend?: 'mongodb-atlas' | 'local-json-db' | string;
+  stats?: Record<string, number>;
+}
+
+export async function checkMongoHealth(): Promise<ApiHealthResponse> {
   try {
     const res = await fetch('/api/health');
     if (!res.ok) return { ok: false };
-    return (await res.json()) as { ok: boolean; database?: string; backend?: string };
+    return (await res.json()) as ApiHealthResponse;
   } catch {
     return { ok: false };
   }

@@ -1,10 +1,11 @@
 import { expect, test } from '@playwright/test';
 
-test('supports login, discovery, library twin, and student route guard', async ({ page }) => {
+test('supports login, discovery, library twin, seat booking, eprint, book bot, and staff OTP release', async ({ page }) => {
   await page.goto('/login');
   await page.getByRole('button', { name: /Student Demo Account/i }).click();
   await expect(page.getByRole('heading', { name: /Welcome back/i })).toBeVisible();
 
+  // Book Discovery + Locate on Digital Twin
   await page.getByRole('link', { name: /Book Discovery/i }).click();
   await expect(page.getByRole('heading', { name: 'Book Discovery' })).toBeVisible();
   await page.getByPlaceholder(/Search title/i).fill('Algorithms');
@@ -14,7 +15,32 @@ test('supports login, discovery, library twin, and student route guard', async (
   await expect(page.getByRole('heading', { name: 'Library Digital Twin' })).toBeVisible();
   await expect(page.getByTestId('twin-route-overlay')).toBeVisible();
 
-  // Verify student cannot access staff portal directly
+  // Seat Pre-Booking
+  await page.getByRole('link', { name: /Seat Pre-Booking/i }).click();
+  await expect(page.getByRole('heading', { name: 'Seat Pre-Booking' })).toBeVisible();
+  await page.getByRole('button', { name: /Book Seat/i }).first().click();
+  await expect(page.getByText(/One seat per student per slot|Reserved/i)).toBeVisible();
+
+  // E-Print Workflow
+  await page.getByRole('link', { name: /E-Print Flow/i }).click();
+  await expect(page.getByRole('heading', { name: 'E-Print Workflow' })).toBeVisible();
+  await page.getByRole('button', { name: /Proceed to Simulated Payment/i }).click();
+  await page.getByRole('button', { name: /Confirm Demo Payment/i }).click();
+  await expect(page.getByText(/STAFF VERIFICATION OTP/i)).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // AI Book Bot
+  await page.getByRole('link', { name: /AI Book Bot/i }).click();
+  await expect(page.getByRole('heading', { name: /AI Book Advisor Bot/i })).toBeVisible();
+  await page.getByPlaceholder(/Describe your interests/i).fill('machine learning');
+  await page.getByRole('button', { name: /Send interest message/i }).click();
+  await expect(page.getByText(/Pattern Recognition and Machine Learning/i)).toBeVisible();
+
+  // Student route guard check
   await page.goto('/staff-management');
   await expect(page.getByText(/Staff Authorization Required/i)).toBeVisible();
+
+  // Role switch to Staff & access Staff Portal
+  await page.getByLabel('Switch user role').selectOption('staff');
+  await expect(page.getByRole('heading', { name: /Staff Portal/i })).toBeVisible();
 });

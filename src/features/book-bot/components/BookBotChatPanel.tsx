@@ -6,11 +6,16 @@ import {
   Bot,
   Compass,
   MapPin,
+  Mic,
+  MicOff,
   Send,
   Sparkles,
   Star,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
-import { Badge, Button } from '@/components/common';
+import { Badge, Button, useToast } from '@/components/common';
+import { useVoiceCommands } from '@/features/voice';
 import { Book } from '@/types';
 import { BotChatMessage } from '../useBookBot';
 
@@ -21,6 +26,7 @@ interface BookBotChatPanelProps {
   compact?: boolean;
   onSendMessage: (text: string) => void;
   onSaveBook: (book: Book) => void;
+  onResetChat?: () => void;
   onNavigate?: () => void;
 }
 
@@ -44,15 +50,58 @@ export const BookBotChatPanel: React.FC<BookBotChatPanelProps> = ({
   compact = false,
   onSendMessage,
   onSaveBook,
+  onResetChat,
   onNavigate,
 }) => {
   const navigate = useNavigate();
+  const { notify } = useToast();
   const [draft, setDraft] = useState('');
+  const [speakReplies, setSpeakReplies] = useState(false);
   const endRef = useRef<HTMLDivElement | null>(null);
+  const lastSpokenIdRef = useRef<string>('bot-welcome');
+
+  const {
+    supported: voiceSupported,
+    ttsSupported,
+    listening,
+    interimTranscript,
+    toggleListening,
+    speak,
+    stopSpeaking,
+  } = useVoiceCommands({
+    onCommand: (transcript, action) => {
+      if (action.type === 'reset-bot') {
+        onResetChat?.();
+        return;
+      }
+      if (action.type === 'navigate') {
+        navigate(action.path);
+        onNavigate?.();
+        return;
+      }
+      if (action.type === 'locate-rack') {
+        navigate(`/library-twin?rack=${encodeURIComponent(action.rackId)}`);
+        onNavigate?.();
+        return;
+      }
+      if (transcript.trim()) {
+        onSendMessage(transcript);
+      }
+    },
+  });
 
   useEffect(() => {
     endRef.current?.scrollIntoView?.({ behavior: 'smooth' });
   }, [messages.length]);
+
+  useEffect(() => {
+    if (!speakReplies || messages.length === 0) return;
+    const latest = messages[messages.length - 1];
+    if (latest.sender === 'bot' && latest.id !== lastSpokenIdRef.current) {
+      lastSpokenIdRef.current = latest.id;
+      speak(latest.text);
+    }
+  }, [messages, speakReplies, speak]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -322,12 +371,45 @@ export const BookBotChatPanel: React.FC<BookBotChatPanelProps> = ({
           placeholder={
             loading
               ? 'Loading library catalog...'
-              : 'Describe your interests (e.g., ML, backend systems, GATE ECE)...'
+              : listening
+                ? interimTranscript || 'Listening to your question...'
+                : 'Describe your interests (e.g., ML, backend systems, GATE ECE)...'
           }
           value={draft}
           disabled={loading}
           onChange={(e) => setDraft(e.target.value)}
         />
+        <Button
+          type="button"
+          variant={listening ? 'danger' : 'secondary'}
+          disabled={loading}
+          onClick={() => {
+            if (!voiceSupported) {
+              notify('Voice recognition requires Chrome or Edge.', 'warning');
+              return;
+            }
+            toggleListening();
+          }}
+          aria-label={listening ? 'Stop voice input' : 'Ask by voice'}
+          title="Ask by voice"
+        >
+          {listening ? <MicOff size={15} /> : <Mic size={15} />}
+        </Button>
+        {ttsSupported && (
+          <Button
+            type="button"
+            variant={speakReplies ? 'primary' : 'ghost'}
+            onClick={() => {
+              const next = !speakReplies;
+              setSpeakReplies(next);
+              if (!next) stopSpeaking();
+            }}
+            aria-label={speakReplies ? 'Mute bot voice replies' : 'Speak bot replies'}
+            title={speakReplies ? 'Bot voice replies enabled' : 'Read bot replies aloud'}
+          >
+            {speakReplies ? <Volume2 size={15} /> : <VolumeX size={15} />}
+          </Button>
+        )}
         <Button type="submit" disabled={loading || !draft.trim()} aria-label="Send interest message">
           <Send size={15} />
           {!compact && <span>Ask Bot</span>}

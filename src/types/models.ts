@@ -53,6 +53,8 @@ export interface BookCopy {
   rack: string;
   shelf: string;
   status: CopyStatus;
+  reservedBy?: string;
+  waitlistUserId?: string;
 }
 
 export type LoanStatus = 'active' | 'overdue' | 'returned';
@@ -237,6 +239,7 @@ export interface PvpsitPortalData {
   officialDocuments: PvpsitOfficialDocLink[];
   logoUrl?: string;
   galleryUrls?: string[];
+  source?: 'live-portal' | 'baseline-cache';
   staff: StaffMember[];
   syncedAt: string;
 }

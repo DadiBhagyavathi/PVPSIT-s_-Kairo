@@ -1,23 +1,32 @@
+import { SEED_PVPSIT_PORTAL_BASELINE } from '@/data';
 import { localDataStore } from '@/services/local';
 import {
+  apiPost,
   checkMongoHealth,
-  fetchPvpsitPortalSnapshot,
+  fetchPvpsitPortalSnapshot as fetchRemotePortalSnapshot,
   mongoDataStore,
-  triggerPvpsitPortalSync,
+  triggerPvpsitPortalSync as triggerRemotePortalSync,
 } from '@/services/remote';
 import { KairoDataStore } from '@/services/repositories';
+import { PvpsitPortalData } from '@/types';
 
-export { fetchPvpsitPortalSnapshot, triggerPvpsitPortalSync };
+export type ActiveDatabaseLabel = 'MongoDB Atlas' | 'Express API (JSON DB)' | 'Local Storage';
 
 let remoteAvailable: boolean | null = null;
+let remoteCheckedAt = 0;
+const HEALTH_TTL_MS = 5000;
 
-async function isRemoteReady(): Promise<boolean> {
+export async function isRemoteReady(): Promise<boolean> {
   if (typeof window === 'undefined' || window.location.protocol === 'about:') {
     return false;
   }
-  if (remoteAvailable !== null) return remoteAvailable;
+  const now = Date.now();
+  if (remoteAvailable !== null && now - remoteCheckedAt < HEALTH_TTL_MS) {
+    return remoteAvailable;
+  }
   const health = await checkMongoHealth();
   remoteAvailable = health.ok;
+  remoteCheckedAt = now;
   return remoteAvailable;
 }
 
@@ -27,16 +36,39 @@ async function withFallback<T>(remoteCall: () => Promise<T>, localCall: () => Pr
       return await remoteCall();
     } catch {
       remoteAvailable = false;
+      remoteCheckedAt = Date.now();
     }
   }
   return localCall();
 }
 
-export async function getActiveDatabaseLabel(): Promise<'MongoDB Atlas' | 'Local Storage'> {
+export async function getActiveDatabaseLabel(): Promise<ActiveDatabaseLabel> {
+  if (typeof window === 'undefined' || window.location.protocol === 'about:') {
+    return 'Local Storage';
+  }
   const health = await checkMongoHealth();
   remoteAvailable = health.ok;
-  return health.ok ? 'MongoDB Atlas' : 'Local Storage';
+  remoteCheckedAt = Date.now();
+  if (!health.ok) return 'Local Storage';
+  return health.backend === 'mongodb-atlas' ? 'MongoDB Atlas' : 'Express API (JSON DB)';
 }
+
+export async function fetchPvpsitPortalSnapshot(): Promise<PvpsitPortalData> {
+  if (await isRemoteReady()) {
+    const snap = await fetchRemotePortalSnapshot();
+    if (snap) return snap;
+  }
+  return SEED_PVPSIT_PORTAL_BASELINE;
+}
+
+export async function triggerPvpsitPortalSync(): Promise<PvpsitPortalData> {
+  if (await isRemoteReady()) {
+    return triggerRemotePortalSync();
+  }
+  throw new Error('Backend API is offline');
+}
+
+export { apiPost };
 
 export const kairoDataStore: KairoDataStore = {
   catalog: {

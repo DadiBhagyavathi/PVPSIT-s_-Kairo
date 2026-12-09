@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Bot, RotateCcw, Sparkles } from 'lucide-react';
 import { Badge, Button, Card } from '@/components/common';
 import { useAuth } from '@/features/authentication';
@@ -8,6 +9,8 @@ import { useBookBot } from './useBookBot';
 
 export const BookBotPage: React.FC = () => {
   const { user } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const handledParamRef = useRef<string | null>(null);
   const {
     books,
     loans,
@@ -22,6 +25,22 @@ export const BookBotPage: React.FC = () => {
     saveToReadingList,
     resetChat,
   } = useBookBot();
+
+  useEffect(() => {
+    if (loading) return;
+    const resetParam = searchParams.get('reset');
+    const qParam = searchParams.get('q');
+    if (resetParam === '1') {
+      resetChat();
+      setSearchParams({}, { replace: true });
+      return;
+    }
+    if (qParam && handledParamRef.current !== qParam) {
+      handledParamRef.current = qParam;
+      sendMessage(qParam);
+      setSearchParams({}, { replace: true });
+    }
+  }, [loading, searchParams, resetChat, sendMessage, setSearchParams]);
 
   const userLoanCount = loans.filter((l) => !user || l.userId === user.id).length;
 
@@ -81,7 +100,7 @@ export const BookBotPage: React.FC = () => {
             >
               <div style={{ fontWeight: 700, color: 'var(--text)' }}>
                 {user.name} · {user.branch}
-                {user.semester !== 'Staff' ? ` (Sem ${user.semester})` : ''}
+                {user.semester !== 'Staff' && user.semester !== 'Faculty' ? ` (Sem ${user.semester})` : ''}
               </div>
               <div style={{ color: 'var(--text-muted)' }}>
                 {userLoanCount} loan(s) · {savedBookIds.size} saved reading-list item(s)
@@ -140,7 +159,7 @@ export const BookBotPage: React.FC = () => {
 
         <Card
           title="Ask Kairo Book Bot"
-          subtitle="Matches topics, synonyms, branch/semester, reading history, and shelf availability"
+          subtitle="Matches topics, synonyms, branch/semester, reading history, voice input, and shelf availability"
           style={{ height: '650px', display: 'flex', flexDirection: 'column' }}
         >
           <div style={{ flex: 1, minHeight: 0 }}>
@@ -150,6 +169,7 @@ export const BookBotPage: React.FC = () => {
               loading={loading}
               onSendMessage={sendMessage}
               onSaveBook={saveToReadingList}
+              onResetChat={resetChat}
             />
           </div>
         </Card>

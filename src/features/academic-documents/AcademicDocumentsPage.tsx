@@ -1,11 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Download, ExternalLink, Eye, Search } from 'lucide-react';
-import { Badge, Button, Card, Modal } from '@/components/common';
+import { Download, ExternalLink, Eye, Lock, Search } from 'lucide-react';
+import { Badge, Button, Card, Modal, useToast } from '@/components/common';
+import { useAuth } from '@/features/authentication';
 import { kairoDataStore } from '@/services/dataStore';
 import { idbGetFile } from '@/services/local';
 import { AcademicDocument, DocumentKind } from '@/types';
 
 export const AcademicDocumentsPage: React.FC = () => {
+  const { user } = useAuth();
+  const { notify } = useToast();
   const [docs, setDocs] = useState<AcademicDocument[]>([]);
   const [query, setQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<'all' | DocumentKind>('all');
@@ -14,6 +17,7 @@ export const AcademicDocumentsPage: React.FC = () => {
   const [yearFilter, setYearFilter] = useState('All');
   const [previewDoc, setPreviewDoc] = useState<AcademicDocument | null>(null);
   const [previewSrc, setPreviewSrc] = useState<string>('');
+  const [previewIsBlob, setPreviewIsBlob] = useState(false);
 
   useEffect(() => {
     kairoDataStore.documents.getDocuments().then(setDocs);
@@ -37,16 +41,66 @@ export const AcademicDocumentsPage: React.FC = () => {
       .sort((a, b) => b.uploadedAt.localeCompare(a.uploadedAt));
   }, [docs, query, categoryFilter, branchFilter, semesterFilter, yearFilter]);
 
+  const canAccess = (doc: AcademicDocument): boolean => {
+    if (doc.accessLevel !== 'faculty') return true;
+    return user?.role === 'faculty' || user?.role === 'staff';
+  };
+
+  const closePreview = () => {
+    if (previewIsBlob && previewSrc) {
+      URL.revokeObjectURL(previewSrc);
+    }
+    setPreviewDoc(null);
+    setPreviewSrc('');
+    setPreviewIsBlob(false);
+  };
+
   const openPreview = async (doc: AcademicDocument) => {
+    if (!canAccess(doc)) {
+      notify('This document is restricted to Faculty and Staff accounts.', 'warning');
+      return;
+    }
+    if (previewIsBlob && previewSrc) {
+      URL.revokeObjectURL(previewSrc);
+    }
     setPreviewDoc(doc);
     if (doc.fileBlobId) {
       const stored = await idbGetFile(doc.fileBlobId);
       if (stored) {
         setPreviewSrc(URL.createObjectURL(stored.blob));
+        setPreviewIsBlob(true);
         return;
       }
     }
     setPreviewSrc(doc.fileUrl);
+    setPreviewIsBlob(false);
+  };
+
+  const handleDownload = async (doc: AcademicDocument) => {
+    if (!canAccess(doc)) {
+      notify('This document is restricted to Faculty and Staff accounts.', 'warning');
+      return;
+    }
+    let href = doc.fileUrl;
+    let revokeUrl = false;
+    if (doc.fileBlobId) {
+      const stored = await idbGetFile(doc.fileBlobId);
+      if (stored) {
+        href = URL.createObjectURL(stored.blob);
+        revokeUrl = true;
+      }
+    }
+    const anchor = document.createElement('a');
+    anchor.href = href;
+    anchor.download = doc.fileName || 'document.pdf';
+    anchor.target = '_blank';
+    anchor.rel = 'noreferrer';
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    if (revokeUrl) {
+      window.setTimeout(() => URL.revokeObjectURL(href), 2000);
+    }
   };
 
   return (
@@ -76,7 +130,7 @@ export const AcademicDocumentsPage: React.FC = () => {
             />
           </div>
           <div className="kairo-grid kairo-grid-4">
-            <select className="kairo-select" value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value as 'all' | DocumentKind)}>
+            <select aria-label="Filter by category" className="kairo-select" value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value as 'all' | DocumentKind)}>
               <option value="all">All Categories</option>
               <option value="question-paper">Question Papers</option>
               <option value="study-material">Study Materials</option>
@@ -85,17 +139,17 @@ export const AcademicDocumentsPage: React.FC = () => {
               <option value="department-document">Department Documents</option>
               <option value="official-form">Official Forms</option>
             </select>
-            <select className="kairo-select" value={branchFilter} onChange={(e) => setBranchFilter(e.target.value)}>
+            <select aria-label="Filter by branch" className="kairo-select" value={branchFilter} onChange={(e) => setBranchFilter(e.target.value)}>
               {branches.map((b) => (
                 <option key={b} value={b}>{b === 'All' ? 'All Branches' : b}</option>
               ))}
             </select>
-            <select className="kairo-select" value={semesterFilter} onChange={(e) => setSemesterFilter(e.target.value)}>
+            <select aria-label="Filter by semester" className="kairo-select" value={semesterFilter} onChange={(e) => setSemesterFilter(e.target.value)}>
               {semesters.map((s) => (
                 <option key={s} value={s}>{s === 'All' ? 'All Semesters' : `Semester ${s}`}</option>
               ))}
             </select>
-            <select className="kairo-select" value={yearFilter} onChange={(e) => setYearFilter(e.target.value)}>
+            <select aria-label="Filter by academic year" className="kairo-select" value={yearFilter} onChange={(e) => setYearFilter(e.target.value)}>
               {years.map((y) => (
                 <option key={y} value={y}>{y === 'All' ? 'All Academic Years' : y}</option>
               ))}
@@ -104,40 +158,55 @@ export const AcademicDocumentsPage: React.FC = () => {
         </div>
       </Card>
 
-      <div className="kairo-grid kairo-grid-2">
-        {filtered.map((doc) => (
-          <Card key={doc.id}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '6px' }}>
-              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                <Badge tone="primary">{doc.documentType}</Badge>
-                <Badge tone="info">{doc.branch} · Sem {doc.semester}</Badge>
-                <Badge tone="neutral">{doc.academicYear}</Badge>
-              </div>
-              <span style={{ fontSize: '12px', color: 'var(--text-subtle)' }}>{doc.uploadedAt}</span>
-            </div>
-            <h3 style={{ margin: '0 0 6px', fontSize: '16px', fontWeight: 700 }}>{doc.title}</h3>
-            <p style={{ margin: '0 0 12px', fontSize: '13px', color: 'var(--text-muted)' }}>
-              {doc.subject} · Uploaded by {doc.uploadedBy} ({doc.accessLevel})
-            </p>
-            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-              <Button size="sm" onClick={() => openPreview(doc)}>
-                <Eye size={14} /> Preview
-              </Button>
-              <a
-                href={doc.fileUrl}
-                download={doc.fileName}
-                className="kairo-btn kairo-btn-secondary kairo-btn-sm"
-              >
-                <Download size={14} /> Download
-              </a>
-            </div>
-          </Card>
-        ))}
-      </div>
+      {filtered.length === 0 ? (
+        <Card>
+          <div style={{ textAlign: 'center', padding: '28px', color: 'var(--text-muted)' }}>
+            No documents matched your search filters.
+          </div>
+        </Card>
+      ) : (
+        <div className="kairo-grid kairo-grid-2">
+          {filtered.map((doc) => {
+            const allowed = canAccess(doc);
+            return (
+              <Card key={doc.id}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '6px' }}>
+                  <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                    <Badge tone="primary">{doc.documentType}</Badge>
+                    <Badge tone="info">{doc.branch} · Sem {doc.semester}</Badge>
+                    <Badge tone="neutral">{doc.academicYear}</Badge>
+                  </div>
+                  <span style={{ fontSize: '12px', color: 'var(--text-subtle)' }}>{doc.uploadedAt}</span>
+                </div>
+                <h3 style={{ margin: '0 0 6px', fontSize: '16px', fontWeight: 700 }}>{doc.title}</h3>
+                <p style={{ margin: '0 0 12px', fontSize: '13px', color: 'var(--text-muted)' }}>
+                  {doc.subject} · Uploaded by {doc.uploadedBy} ({doc.accessLevel})
+                </p>
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                  {allowed ? (
+                    <>
+                      <Button size="sm" onClick={() => openPreview(doc)}>
+                        <Eye size={14} /> Preview
+                      </Button>
+                      <Button size="sm" variant="secondary" onClick={() => handleDownload(doc)}>
+                        <Download size={14} /> Download
+                      </Button>
+                    </>
+                  ) : (
+                    <Badge tone="warning">
+                      <Lock size={12} /> Faculty &amp; Staff Only
+                    </Badge>
+                  )}
+                </div>
+              </Card>
+            );
+          })}
+        </div>
+      )}
 
       <Modal
         open={Boolean(previewDoc)}
-        onClose={() => setPreviewDoc(null)}
+        onClose={closePreview}
         title={previewDoc?.title ?? ''}
         footer={
           previewDoc && (

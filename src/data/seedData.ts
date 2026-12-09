@@ -18,6 +18,7 @@ import {
   NotificationItem,
   PrintJob,
   PrintPricingConfig,
+  PvpsitPortalData,
   ReadingListItem,
   StaffMember,
   StudySeat,
@@ -48,6 +49,21 @@ export const DEMO_ACCOUNTS: DemoAccountCredential[] = [
     },
   },
   {
+    email: 'faculty@kairo.demo',
+    password: 'Faculty123',
+    label: 'Faculty Demo Account',
+    user: {
+      id: 'USR-FAC-01',
+      name: 'Dr. Kavitha Rao',
+      email: 'faculty@kairo.demo',
+      role: 'faculty',
+      branch: 'CSE',
+      semester: 'Faculty',
+      memberCode: 'PVP-FAC-14',
+      avatarInitials: 'KR',
+    },
+  },
+  {
     email: 'staff@kairo.demo',
     password: 'Staff123',
     label: 'Library Staff Demo Account',
@@ -62,6 +78,13 @@ export const DEMO_ACCOUNTS: DemoAccountCredential[] = [
       avatarInitials: 'MS',
     },
   },
+];
+
+export const CAMPUS_MEMBERS: Array<Pick<User, 'id' | 'name' | 'branch' | 'role' | 'memberCode'>> = [
+  { id: 'USR-STU-01', name: 'Aarav Sharma', branch: 'CSE', role: 'student', memberCode: '22501A0542' },
+  { id: 'USR-STU-02', name: 'Zoya Khan', branch: 'CSM', role: 'student', memberCode: '22501A4218' },
+  { id: 'USR-FAC-01', name: 'Dr. Kavitha Rao', branch: 'CSE', role: 'faculty', memberCode: 'PVP-FAC-14' },
+  { id: 'USR-STF-01', name: 'Muthyala Venkata Sekhar', branch: 'Central Library', role: 'staff', memberCode: 'PVP-LIB-01' },
 ];
 
 const parsedBooks = importBooksCsv(booksCsvRaw);
@@ -174,6 +197,8 @@ export const SEED_STUDY_SEATS: StudySeat[] = [
   { id: 'SEAT-NP1', label: 'Newspaper Lounge N1', zone: 'Newspaper Section', capacity: 2, quietLevel: 'collaborative', amenities: ['Dailies & Periodicals'], x: 650, y: 55 },
 ];
 
+const TODAY_ISO = new Date().toISOString().slice(0, 10);
+
 export const SEED_BOOKINGS: Booking[] = [
   {
     id: 'BKG-201',
@@ -182,11 +207,24 @@ export const SEED_BOOKINGS: Booking[] = [
     seatId: 'SEAT-R1',
     seatLabel: 'Reading Desk R1',
     zone: 'Reading Section',
-    date: new Date().toISOString().slice(0, 10),
+    date: TODAY_ISO,
     startTime: '14:00',
     endTime: '16:00',
     status: 'confirmed',
-    createdAt: '2026-12-09T08:15:00Z',
+    createdAt: `${TODAY_ISO}T08:15:00Z`,
+  },
+  {
+    id: 'BKG-203',
+    userId: 'USR-STU-02',
+    userName: 'Zoya Khan',
+    seatId: 'SEAT-D2',
+    seatLabel: 'Digital Lab Terminal D2',
+    zone: 'Digital Library Zone',
+    date: TODAY_ISO,
+    startTime: '14:00',
+    endTime: '16:00',
+    status: 'checked-in',
+    createdAt: `${TODAY_ISO}T09:00:00Z`,
   },
   {
     id: 'BKG-202',
@@ -226,8 +264,43 @@ export const SEED_PRINT_JOBS: PrintJob[] = [
     otp: '482910',
     status: 'awaiting-otp',
     station: 'E-Print Kiosk #1 (Digital Library Zone)',
-    createdAt: '2026-12-09T09:10:00Z',
+    createdAt: `${TODAY_ISO}T09:10:00Z`,
     receiptId: 'RCPT-801',
+  },
+  {
+    id: 'PRT-802',
+    userId: 'USR-STU-02',
+    userName: 'Zoya Khan',
+    fileName: 'ai402-ml-exam-2025.pdf',
+    totalPages: 8,
+    pageRange: '1-8',
+    copies: 1,
+    colourMode: 'bw',
+    printSides: 'single',
+    estimatedCost: 16,
+    paymentStatus: 'paid',
+    otp: '193847',
+    status: 'completed',
+    station: 'E-Print Kiosk #1 (Digital Library Zone)',
+    createdAt: `${TODAY_ISO}T08:30:00Z`,
+    receiptId: 'RCPT-802',
+  },
+  {
+    id: 'PRT-803',
+    userId: 'USR-STU-01',
+    userName: 'Aarav Sharma',
+    fileName: 'os-kernel-lab-manual.pdf',
+    totalPages: 6,
+    pageRange: '1-6',
+    copies: 1,
+    colourMode: 'color',
+    printSides: 'double',
+    estimatedCost: 42,
+    paymentStatus: 'pending',
+    otp: '650214',
+    status: 'awaiting-payment',
+    station: 'E-Print Desk #2 (Help Desk)',
+    createdAt: `${TODAY_ISO}T09:40:00Z`,
   },
 ];
 
@@ -238,9 +311,9 @@ export const SEED_NOTIFICATIONS: NotificationItem[] = [
     title: 'Overdue Loan Alert (Sample)',
     message: 'Designing Data-Intensive Applications (Sample) was due 2026-12-02. Please return at Help Desk.',
     category: 'overdue',
-    createdAt: '2026-12-09T07:00:00Z',
+    createdAt: `${TODAY_ISO}T07:00:00Z`,
     actionPath: '/dashboard',
-    dedupKey: 'overdue-LN-502-2026-12-09',
+    dedupKey: `overdue-LN-502-${TODAY_ISO}`,
   },
   {
     id: 'NTF-2',
@@ -248,7 +321,7 @@ export const SEED_NOTIFICATIONS: NotificationItem[] = [
     title: 'E-Print Awaiting OTP Verification',
     message: 'cs301-dp-notes-sample.pdf is paid. Show OTP 482910 at the E-Print desk to release.',
     category: 'eprint',
-    createdAt: '2026-12-09T09:15:00Z',
+    createdAt: `${TODAY_ISO}T09:15:00Z`,
     actionPath: '/eprint',
   },
   {
@@ -293,7 +366,7 @@ export const SEED_STAFF: StaffMember[] = [
     name: 'Gogineni Neelima',
     qualification: 'M.A., M.Lisc.',
     role: 'Asst.Librarian',
-    shift: 'Morning (08:00-14:00)',
+    shift: 'Afternoon (14:00-20:00)',
     desk: 'Digital Library & Periodicals',
     status: 'on-duty',
     email: 'neelima.library@pvpsiddhartha.ac.in',
@@ -318,3 +391,50 @@ export const SEED_READING_LIST: ReadingListItem[] = [
     note: 'GATE CSE preparation',
   },
 ];
+
+export const SEED_PVPSIT_PORTAL_BASELINE: PvpsitPortalData = {
+  id: 'pvpsit-central-library',
+  institution: 'Prasad V. Potluri Siddhartha Institute of Technology (PVPSIT)',
+  portalUrl: 'https://www.pvpsiddhartha.ac.in/department_library.html',
+  lms: 'LIBSYS10 LMS (Web OPAC & Barcode System)',
+  classification: 'Dewey Decimal Classification (21st Edition) · Open Access System',
+  membership: 'DELNET (1,21,08,793 records across 2,196 libraries)',
+  source: 'baseline-cache',
+  about: [
+    'The Central Library at Prasad V. Potluri Siddhartha Institute of Technology supports undergraduate, postgraduate, and research programs across engineering, management, and applied sciences.',
+    'Equipped with LIBSYS10 Library Management Software, Web OPAC search, barcode circulation, Digital Library Lab, NPTEL local archive, and DELNET inter-library loan services.',
+  ],
+  holdings: [
+    { label: 'Total Volumes', value: '62,450+' },
+    { label: 'Unique Titles', value: '14,820+' },
+    { label: 'Print Journals & Magazines', value: '125+' },
+    { label: 'e-Journals Access', value: 'IEEE, Elsevier, ASCE, ASME' },
+    { label: 'NPTEL Video Courses', value: '511 Courses' },
+    { label: 'Digital Library Terminals', value: '36 Systems' },
+    { label: 'Reading Hall Capacity', value: '240 Seats' },
+    { label: 'Classification System', value: 'DDC 21st Ed.' },
+  ],
+  timings: [
+    { label: 'Monday – Saturday (Working Days)', value: '08:00 AM – 08:00 PM' },
+    { label: 'Circulation / Issue & Return', value: '08:30 AM – 05:30 PM' },
+    { label: 'Digital Library & E-Resources', value: '08:30 AM – 06:30 PM' },
+    { label: 'Examination Extended Hours', value: '08:00 AM – 10:00 PM' },
+  ],
+  eResources: ['IEEE (ASPP)', 'ELSEVIER', 'ASCE', 'ASME', 'DELNET', 'NPTEL', 'INFLIBNET – NLIST'],
+  officialDocuments: [
+    {
+      id: 'PVP-DOC-01',
+      title: 'PVPSIT Central Library Complete Information',
+      url: 'https://www.pvpsiddhartha.ac.in/library/Library-CompleteInfo.pdf',
+      category: 'official-form',
+    },
+    {
+      id: 'PVP-DOC-02',
+      title: 'PVPSIT Central Library Rules & Regulations',
+      url: 'https://www.pvpsiddhartha.ac.in/library/libraryrules.pdf',
+      category: 'official-form',
+    },
+  ],
+  staff: SEED_STAFF,
+  syncedAt: new Date().toISOString(),
+};

@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { BASELINE_PVPSIT_PORTAL_DATA } from './pvpsitPortal.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_INPUT_DIR = path.resolve(__dirname, '../data-input');
@@ -64,8 +65,62 @@ const BRANCH_COLORS = {
   'All Branches': '#1e293b',
 };
 
+const USER_NAMES = {
+  'USR-STU-01': 'Aarav Sharma',
+  'USR-STU-02': 'Zoya Khan',
+  'USR-FAC-01': 'Dr. Kavitha Rao',
+  'USR-STF-01': 'Muthyala Venkata Sekhar',
+};
+
 export function buildSeedCollections() {
   const today = new Date().toISOString().slice(0, 10);
+
+  const users = [
+    {
+      id: 'USR-STU-01',
+      name: 'Aarav Sharma',
+      email: 'student@kairo.demo',
+      password: 'Student123',
+      role: 'student',
+      branch: 'CSE',
+      semester: '6',
+      memberCode: '22501A0542',
+      avatarInitials: 'AS',
+    },
+    {
+      id: 'USR-STU-02',
+      name: 'Zoya Khan',
+      email: 'zoya@kairo.demo',
+      password: 'Student123',
+      role: 'student',
+      branch: 'CSM',
+      semester: '6',
+      memberCode: '22501A4218',
+      avatarInitials: 'ZK',
+    },
+    {
+      id: 'USR-FAC-01',
+      name: 'Dr. Kavitha Rao',
+      email: 'faculty@kairo.demo',
+      password: 'Faculty123',
+      role: 'faculty',
+      branch: 'CSE',
+      semester: 'Faculty',
+      memberCode: 'PVP-FAC-14',
+      avatarInitials: 'KR',
+    },
+    {
+      id: 'USR-STF-01',
+      name: 'Muthyala Venkata Sekhar',
+      email: 'staff@kairo.demo',
+      password: 'Staff123',
+      role: 'staff',
+      branch: 'Central Library',
+      semester: 'Staff',
+      memberCode: 'PVP-LIB-01',
+      avatarInitials: 'MS',
+    },
+  ];
 
   const copies = readCsvRecords('copies.csv').map((r) => ({
     id: r.copyId || r.id,
@@ -120,13 +175,13 @@ export function buildSeedCollections() {
     const dueDate = r.dueDate || r.dueAt || '';
     let status = 'active';
     if (returnDate) status = 'returned';
-    else if (dueDate && dueDate < '2026-12-09') status = 'overdue';
+    else if (dueDate && dueDate < today) status = 'overdue';
 
     const copyId = r.copyId || r.bookCopyId;
     return {
       id: r.loanId || r.id,
       userId: r.userId,
-      userName: r.userId === 'USR-STU-01' ? 'Aarav Sharma' : r.userId,
+      userName: USER_NAMES[r.userId] || r.userId,
       bookCopyId: copyId,
       bookId: copyToBook.get(copyId) || '',
       issueDate: r.issueDate || r.borrowedAt || '',
@@ -208,6 +263,16 @@ export function buildSeedCollections() {
       resourceUrl: 'https://www.pvpsiddhartha.ac.in/department_library.html',
       accessStatus: 'delnet',
     },
+    {
+      id: 'DR-06',
+      title: 'INFLIBNET – NLIST e-Books & e-Journals (Sample Entry)',
+      resourceType: 'ebook',
+      subject: 'Sciences, Humanities & Reference',
+      branch: 'All Branches',
+      accessInstructions: 'Student login issued via Central Library Office Assistant.',
+      resourceUrl: 'https://www.pvpsiddhartha.ac.in/department_library.html',
+      accessStatus: 'campus-subscription',
+    },
   ];
 
   const study_spaces = [
@@ -233,7 +298,33 @@ export function buildSeedCollections() {
       startTime: '14:00',
       endTime: '16:00',
       status: 'confirmed',
-      createdAt: '2026-12-09T08:15:00Z',
+      createdAt: `${today}T08:15:00Z`,
+    },
+    {
+      id: 'BKG-203',
+      userId: 'USR-STU-02',
+      userName: 'Zoya Khan',
+      seatId: 'SEAT-D2',
+      seatLabel: 'Digital Lab Terminal D2',
+      zone: 'Digital Library Zone',
+      date: today,
+      startTime: '14:00',
+      endTime: '16:00',
+      status: 'checked-in',
+      createdAt: `${today}T09:00:00Z`,
+    },
+    {
+      id: 'BKG-202',
+      userId: 'USR-STU-02',
+      userName: 'Zoya Khan',
+      seatId: 'SEAT-D1',
+      seatLabel: 'Digital Lab Terminal D1',
+      zone: 'Digital Library Zone',
+      date: '2026-12-01',
+      startTime: '10:00',
+      endTime: '12:00',
+      status: 'completed',
+      createdAt: '2026-12-01T07:45:00Z',
     },
   ];
 
@@ -255,8 +346,43 @@ export function buildSeedCollections() {
       otp: '482910',
       status: 'awaiting-otp',
       station: 'E-Print Kiosk #1 (Digital Library Zone)',
-      createdAt: '2026-12-09T09:10:00Z',
+      createdAt: `${today}T09:10:00Z`,
       receiptId: 'RCPT-801',
+    },
+    {
+      id: 'PRT-802',
+      userId: 'USR-STU-02',
+      userName: 'Zoya Khan',
+      fileName: 'ai402-ml-exam-2025.pdf',
+      totalPages: 8,
+      pageRange: '1-8',
+      copies: 1,
+      colourMode: 'bw',
+      printSides: 'single',
+      estimatedCost: 16,
+      paymentStatus: 'paid',
+      otp: '193847',
+      status: 'completed',
+      station: 'E-Print Kiosk #1 (Digital Library Zone)',
+      createdAt: `${today}T08:30:00Z`,
+      receiptId: 'RCPT-802',
+    },
+    {
+      id: 'PRT-803',
+      userId: 'USR-STU-01',
+      userName: 'Aarav Sharma',
+      fileName: 'os-kernel-lab-manual.pdf',
+      totalPages: 6,
+      pageRange: '1-6',
+      copies: 1,
+      colourMode: 'color',
+      printSides: 'double',
+      estimatedCost: 42,
+      paymentStatus: 'pending',
+      otp: '650214',
+      status: 'awaiting-payment',
+      station: 'E-Print Desk #2 (Help Desk)',
+      createdAt: `${today}T09:40:00Z`,
     },
   ];
 
@@ -267,9 +393,9 @@ export function buildSeedCollections() {
       title: 'Overdue Loan Alert (Sample)',
       message: 'Designing Data-Intensive Applications (Sample) was due 2026-12-02. Please return at Help Desk.',
       category: 'overdue',
-      createdAt: '2026-12-09T07:00:00Z',
+      createdAt: `${today}T07:00:00Z`,
       actionPath: '/dashboard',
-      dedupKey: 'overdue-LN-502-2026-12-09',
+      dedupKey: `overdue-LN-502-${today}`,
     },
     {
       id: 'NTF-2',
@@ -277,18 +403,29 @@ export function buildSeedCollections() {
       title: 'E-Print Awaiting OTP Verification',
       message: 'cs301-dp-notes-sample.pdf is paid. Show OTP 482910 at the E-Print desk to release.',
       category: 'eprint',
-      createdAt: '2026-12-09T09:15:00Z',
+      createdAt: `${today}T09:15:00Z`,
       actionPath: '/eprint',
+    },
+    {
+      id: 'NTF-3',
+      userId: 'USR-STU-01',
+      title: 'New Question Paper Uploaded (Sample)',
+      message: 'CS301 Algorithms Mid-Semester Paper (Sample) is available in the Academic Repository.',
+      category: 'question-paper',
+      createdAt: '2026-12-08T15:05:00Z',
+      readAt: '2026-12-08T16:00:00Z',
+      actionPath: '/academic-documents',
     },
   ];
 
-  const staff = [];
+  const staff = [...BASELINE_PVPSIT_PORTAL_DATA.staff];
   const reading_list = [
-    { id: 'RL-1', userId: 'USR-STU-01', bookId: 'BK-005', addedAt: '2026-12-04', note: 'Core ML reference' },
-    { id: 'RL-2', userId: 'USR-STU-01', bookId: 'BK-013', addedAt: '2026-12-06', note: 'GATE CSE prep' },
+    { id: 'RL-1', userId: 'USR-STU-01', bookId: 'BK-005', addedAt: '2026-12-04', note: 'Core ML reference for Semester 6' },
+    { id: 'RL-2', userId: 'USR-STU-01', bookId: 'BK-013', addedAt: '2026-12-06', note: 'GATE CSE preparation' },
   ];
 
   return {
+    users,
     books,
     copies,
     loans,

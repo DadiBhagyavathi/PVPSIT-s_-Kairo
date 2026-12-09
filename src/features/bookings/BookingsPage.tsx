@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { CalendarClock, Info, Users, XCircle } from 'lucide-react';
+import { CalendarClock, CheckCircle2, Info, LogOut, Users, XCircle } from 'lucide-react';
 import { Badge, Button, Card, Table, TableColumn, useToast } from '@/components/common';
 import { useAuth } from '@/features/authentication';
-import { kairoDataStore } from '@/services/dataStore';
-import { Booking, StudySeat } from '@/types';
+import { apiPost, isRemoteReady, kairoDataStore } from '@/services/dataStore';
+import { Booking, BookingStatus, NotificationItem, StudySeat } from '@/types';
 import { todayIso } from '@/utils/date';
 
 const TIME_SLOTS = [
@@ -78,6 +78,27 @@ export const BookingsPage: React.FC = () => {
       return;
     }
 
+    try {
+      if (await isRemoteReady()) {
+        const res = await apiPost<{ booking: Booking; notification: NotificationItem }>('/api/bookings', {
+          userId: user.id,
+          userName: user.name,
+          seatId: seat.id,
+          date,
+          startTime: activeSlot.start,
+          endTime: activeSlot.end,
+        });
+        const next = [res.booking, ...bookings];
+        setBookings(next);
+        await kairoDataStore.operations.saveBookings(next);
+        notify(`Reserved ${seat.label} (${res.booking.id}).`, 'success');
+        return;
+      }
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Booking conflict.', 'warning');
+      return;
+    }
+
     const newBooking: Booking = {
       id: `BKG-${Date.now().toString().slice(-4)}`,
       userId: user.id,
@@ -112,13 +133,20 @@ export const BookingsPage: React.FC = () => {
     notify(`Reserved ${seat.label} (${newBooking.id}).`, 'success');
   };
 
-  const handleCancel = async (bookingId: string) => {
+  const handleStatusChange = async (bookingId: string, status: BookingStatus) => {
+    try {
+      if (await isRemoteReady()) {
+        await apiPost<{ booking: Booking }>(`/api/bookings/${bookingId}/status`, { status });
+      }
+    } catch {
+      // Fallback to collection update
+    }
     const next = bookings.map((b) =>
-      b.id === bookingId ? { ...b, status: 'cancelled' as const } : b
+      b.id === bookingId ? { ...b, status } : b
     );
     setBookings(next);
     await kairoDataStore.operations.saveBookings(next);
-    notify(`Cancelled booking ${bookingId}.`, 'info');
+    notify(`Booking ${bookingId} marked ${status}.`, 'info');
   };
 
   const today = todayIso();
@@ -138,7 +166,9 @@ export const BookingsPage: React.FC = () => {
       render: (b) => (
         <div>
           <strong>{b.seatLabel}</strong>
-          <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{b.zone}</div>
+          <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+            {b.zone} {user?.role === 'staff' ? `· ${b.userName}` : ''}
+          </div>
         </div>
       ),
     },
@@ -147,7 +177,17 @@ export const BookingsPage: React.FC = () => {
       key: 'status',
       header: 'Status',
       render: (b) => (
-        <Badge tone={b.status === 'confirmed' ? 'success' : b.status === 'cancelled' ? 'neutral' : 'info'}>
+        <Badge
+          tone={
+            b.status === 'confirmed'
+              ? 'success'
+              : b.status === 'checked-in'
+                ? 'primary'
+                : b.status === 'cancelled'
+                  ? 'neutral'
+                  : 'info'
+          }
+        >
           {b.status}
         </Badge>
       ),
@@ -155,14 +195,28 @@ export const BookingsPage: React.FC = () => {
     {
       key: 'action',
       header: 'Action',
-      render: (b) =>
-        b.status === 'confirmed' ? (
-          <Button size="sm" variant="ghost" onClick={() => handleCancel(b.id)}>
-            <XCircle size={14} /> Cancel
-          </Button>
-        ) : (
-          <span style={{ fontSize: '12px', color: 'var(--text-subtle)' }}>—</span>
-        ),
+      render: (b) => (
+        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+          {b.status === 'confirmed' && (
+            <>
+              <Button size="sm" variant="primary" onClick={() => handleStatusChange(b.id, 'checked-in')}>
+                <CheckCircle2 size={14} /> Check In
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => handleStatusChange(b.id, 'cancelled')}>
+                <XCircle size={14} /> Cancel
+              </Button>
+            </>
+          )}
+          {b.status === 'checked-in' && (
+            <Button size="sm" variant="secondary" onClick={() => handleStatusChange(b.id, 'completed')}>
+              <LogOut size={14} /> Release Seat
+            </Button>
+          )}
+          {b.status !== 'confirmed' && b.status !== 'checked-in' && (
+            <span style={{ fontSize: '12px', color: 'var(--text-subtle)' }}>—</span>
+          )}
+        </div>
+      ),
     },
   ];
 
@@ -237,11 +291,27 @@ export const BookingsPage: React.FC = () => {
                   <Badge tone={occupied ? 'danger' : 'success'}>
                     {occupied ? 'Occupied' : 'Available'}
                   </Badge>
-                  <span style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>{seat.id}</span>
+                  <Badge tone="neutral">{seat.quietLevel}</Badge>
                 </div>
                 <div style={{ fontWeight: 700, fontSize: '14.5px' }}>{seat.label}</div>
                 <div style={{ fontSize: '12px', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '5px' }}>
                   <Users size={12} /> Cap {seat.capacity} · {seat.zone}
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+                  {seat.amenities.map((am) => (
+                    <span
+                      key={am}
+                      style={{
+                        fontSize: '11px',
+                        padding: '2px 6px',
+                        borderRadius: '6px',
+                        background: 'var(--surface-muted)',
+                        color: 'var(--text-subtle)',
+                      }}
+                    >
+                      {am}
+                    </span>
+                  ))}
                 </div>
                 <Button
                   size="sm"

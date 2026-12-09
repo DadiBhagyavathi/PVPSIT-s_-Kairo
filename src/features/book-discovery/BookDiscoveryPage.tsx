@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { BellRing, BookmarkCheck, BookmarkPlus, CheckCircle2, MapPin, RotateCcw, Search, Star } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { BookmarkPlus, CheckCircle2, MapPin, Search, Star } from 'lucide-react';
 import { Badge, Button, Card, Modal, useToast } from '@/components/common';
 import { useAuth } from '@/features/authentication';
 import { useDebounce } from '@/hooks';
-import { kairoDataStore } from '@/services/dataStore';
-import { Book, BookCopy, Loan } from '@/types';
+import { apiPost, isRemoteReady, kairoDataStore } from '@/services/dataStore';
+import { Book, BookCopy, Loan, NotificationItem, ReadingListItem } from '@/types';
 import { addDaysIso, todayIso } from '@/utils/date';
 
 export const BookDiscoveryPage: React.FC = () => {
@@ -17,6 +17,7 @@ export const BookDiscoveryPage: React.FC = () => {
   const [books, setBooks] = useState<Book[]>([]);
   const [copies, setCopies] = useState<BookCopy[]>([]);
   const [loans, setLoans] = useState<Loan[]>([]);
+  const [readingList, setReadingList] = useState<ReadingListItem[]>([]);
   const [query, setQuery] = useState(searchParams.get('q') ?? '');
   const debouncedQuery = useDebounce(query, 180);
 
@@ -38,10 +39,12 @@ export const BookDiscoveryPage: React.FC = () => {
       kairoDataStore.catalog.getBooks(),
       kairoDataStore.catalog.getCopies(),
       kairoDataStore.catalog.getLoans(),
-    ]).then(([b, c, l]) => {
+      kairoDataStore.operations.getReadingList(),
+    ]).then(([b, c, l, rl]) => {
       setBooks(b.filter((item) => !item.archived));
       setCopies(c);
       setLoans(l);
+      setReadingList(rl);
     });
   }, []);
 
@@ -52,6 +55,16 @@ export const BookDiscoveryPage: React.FC = () => {
   const years = useMemo(
     () => ['All', ...Array.from(new Set(books.map((b) => String(b.year)))).sort((a, b) => Number(b) - Number(a))],
     [books]
+  );
+
+  const savedBookIds = useMemo(
+    () => new Set(readingList.filter((r) => !user || r.userId === user.id).map((r) => r.bookId)),
+    [readingList, user]
+  );
+
+  const activeBorrowedBookIds = useMemo(
+    () => new Set(loans.filter((l) => l.status !== 'returned' && (!user || l.userId === user.id)).map((l) => l.bookId)),
+    [loans, user]
   );
 
   const copySummary = useMemo(() => {
@@ -66,6 +79,25 @@ export const BookDiscoveryPage: React.FC = () => {
     });
     return map;
   }, [books, copies]);
+
+  const hasActiveFilters =
+    Boolean(query.trim()) ||
+    branchFilter !== 'All' ||
+    semesterFilter !== 'All' ||
+    subjectFilter !== 'All' ||
+    categoryFilter !== 'All' ||
+    yearFilter !== 'All' ||
+    availableOnly;
+
+  const clearFilters = () => {
+    setQuery('');
+    setBranchFilter('All');
+    setSemesterFilter('All');
+    setSubjectFilter('All');
+    setCategoryFilter('All');
+    setYearFilter('All');
+    setAvailableOnly(false);
+  };
 
   const filteredBooks = useMemo(() => {
     const q = debouncedQuery.trim().toLowerCase();
@@ -108,8 +140,28 @@ export const BookDiscoveryPage: React.FC = () => {
 
   const handleBorrowCopy = async (book: Book, copy: BookCopy) => {
     if (!user) return;
+    try {
+      if (await isRemoteReady()) {
+        const res = await apiPost<{ loan: Loan; copy: BookCopy; notification: NotificationItem }>(
+          '/api/loans/borrow',
+          { bookId: book.id, copyId: copy.id, userId: user.id, userName: user.name }
+        );
+        const nextCopies = copies.map((c) => (c.id === copy.id ? res.copy : c));
+        const nextLoans = [res.loan, ...loans];
+        setCopies(nextCopies);
+        setLoans(nextLoans);
+        await kairoDataStore.catalog.saveCopies(nextCopies);
+        await kairoDataStore.catalog.saveLoans(nextLoans);
+        notify(`Borrowed "${book.title}" — due ${res.loan.dueDate}`, 'success');
+        return;
+      }
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Could not borrow copy.', 'warning');
+      return;
+    }
+
     const nextCopies = copies.map((c) =>
-      c.id === copy.id ? { ...c, status: 'loaned' as const } : c
+      c.id === copy.id ? { ...c, status: 'loaned' as const, reservedBy: undefined } : c
     );
     const newLoan: Loan = {
       id: `LN-${Date.now().toString().slice(-4)}`,
@@ -145,13 +197,62 @@ export const BookDiscoveryPage: React.FC = () => {
     notify(`Borrowed "${book.title}" — due ${newLoan.dueDate}`, 'success');
   };
 
+  const handleReserveOrWaitlist = async (book: Book, copy: BookCopy) => {
+    if (!user) return;
+    try {
+      if (await isRemoteReady()) {
+        const res = await apiPost<{ copy: BookCopy; notification: NotificationItem }>(
+          `/api/copies/${copy.id}/reserve`,
+          { userId: user.id }
+        );
+        const nextCopies = copies.map((c) => (c.id === copy.id ? res.copy : c));
+        setCopies(nextCopies);
+        await kairoDataStore.catalog.saveCopies(nextCopies);
+        notify(res.notification.message, 'success');
+        return;
+      }
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Could not reserve copy.', 'warning');
+      return;
+    }
+
+    const isAvail = copy.status === 'available';
+    const nextCopies = copies.map((c) =>
+      c.id === copy.id
+        ? isAvail
+          ? { ...c, status: 'reserved' as const, reservedBy: user.id }
+          : { ...c, waitlistUserId: user.id }
+        : c
+    );
+    setCopies(nextCopies);
+    await kairoDataStore.catalog.saveCopies(nextCopies);
+
+    const notifs = await kairoDataStore.operations.getNotifications();
+    const message = isAvail
+      ? `"${book.title}" (${copy.barcode}) is held for pickup at the Help Desk.`
+      : `You are on the waitlist for "${book.title}" (${copy.barcode}). You'll be alerted when returned.`;
+    await kairoDataStore.operations.saveNotifications([
+      {
+        id: `NTF-${Date.now()}`,
+        userId: user.id,
+        title: isAvail ? 'Book Copy Reserved' : 'Added to Availability Waitlist',
+        message,
+        category: 'availability',
+        createdAt: new Date().toISOString(),
+        actionPath: '/discover',
+      },
+      ...notifs,
+    ]);
+    notify(message, 'success');
+  };
+
   const handleSaveToReadingList = async (book: Book) => {
     if (!user) return;
-    const current = await kairoDataStore.operations.getReadingList();
-    if (current.some((r) => r.bookId === book.id && r.userId === user.id)) {
+    if (savedBookIds.has(book.id)) {
       notify('Already in your reading list.', 'info');
       return;
     }
+    const current = await kairoDataStore.operations.getReadingList();
     const next = [
       {
         id: `RL-${Date.now()}`,
@@ -162,6 +263,7 @@ export const BookDiscoveryPage: React.FC = () => {
       },
       ...current,
     ];
+    setReadingList(next);
     await kairoDataStore.operations.saveReadingList(next);
     notify(`Saved "${book.title}" to your reading list.`, 'success');
   };
@@ -175,6 +277,7 @@ export const BookDiscoveryPage: React.FC = () => {
             Search by title, author, ISBN, subject, branch, category, or DDC and locate shelf positions.
           </p>
         </div>
+        <Badge tone="primary">{filteredBooks.length} of {books.length} titles</Badge>
       </div>
 
       <Card style={{ marginBottom: '20px' }}>
@@ -208,6 +311,12 @@ export const BookDiscoveryPage: React.FC = () => {
               />
               <span>Available copies only</span>
             </label>
+
+            {hasActiveFilters && (
+              <Button size="sm" variant="ghost" onClick={clearFilters}>
+                <RotateCcw size={14} /> Clear Filters
+              </Button>
+            )}
           </div>
 
           <div className="kairo-grid kairo-grid-4">
@@ -266,6 +375,8 @@ export const BookDiscoveryPage: React.FC = () => {
           {filteredBooks.map((book) => {
             const stats = copySummary.get(book.id) ?? { available: 0, total: 0, list: [] };
             const firstCopy = stats.list[0];
+            const isSaved = savedBookIds.has(book.id);
+            const isBorrowed = activeBorrowedBookIds.has(book.id);
             return (
               <Card key={book.id} padded={false} style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
                 <div style={{ height: '6px', background: book.coverColor }} />
@@ -299,14 +410,22 @@ export const BookDiscoveryPage: React.FC = () => {
                     <Badge tone="neutral">
                       Floor {firstCopy?.floor ?? 1} · {firstCopy?.section ?? 'Stacks'} · {book.rackId} · {book.shelf}
                     </Badge>
+                    {isBorrowed && <Badge tone="info">Borrowed by you</Badge>}
                   </div>
 
                   <div style={{ display: 'flex', gap: '8px', paddingTop: '8px', borderTop: '1px solid var(--border)' }}>
                     <Button variant="primary" size="sm" style={{ flex: 1 }} onClick={() => setSelectedBook(book)}>
                       Details
                     </Button>
-                    <Button variant="ghost" size="sm" onClick={() => handleSaveToReadingList(book)} title="Save to reading list">
-                      <BookmarkPlus size={15} /> Save
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      disabled={isSaved}
+                      onClick={() => handleSaveToReadingList(book)}
+                      title="Save to reading list"
+                    >
+                      {isSaved ? <BookmarkCheck size={15} /> : <BookmarkPlus size={15} />}
+                      {isSaved ? 'Saved' : 'Save'}
                     </Button>
                     <Button
                       variant="secondary"
@@ -331,8 +450,9 @@ export const BookDiscoveryPage: React.FC = () => {
         footer={
           selectedBook && (
             <>
-              <Button variant="ghost" onClick={() => handleSaveToReadingList(selectedBook)}>
-                <BookmarkPlus size={15} /> Save
+              <Button variant="ghost" disabled={savedBookIds.has(selectedBook.id)} onClick={() => handleSaveToReadingList(selectedBook)}>
+                {savedBookIds.has(selectedBook.id) ? <BookmarkCheck size={15} /> : <BookmarkPlus size={15} />}
+                {savedBookIds.has(selectedBook.id) ? 'Saved' : 'Save'}
               </Button>
               <Button
                 variant="secondary"
@@ -361,33 +481,62 @@ export const BookDiscoveryPage: React.FC = () => {
             <div>
               <h4 style={{ margin: '0 0 8px', fontSize: '14px' }}>Physical Copies</h4>
               <div style={{ display: 'grid', gap: '8px' }}>
-                {(copySummary.get(selectedBook.id)?.list ?? []).map((copy) => (
-                  <div
-                    key={copy.id}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      padding: '10px 12px',
-                      borderRadius: '10px',
-                      border: '1px solid var(--border)',
-                    }}
-                  >
-                    <div>
-                      <div style={{ fontWeight: 600, fontSize: '13.5px' }}>{copy.barcode}</div>
-                      <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                        Floor {copy.floor} · {copy.section} · {copy.rack} Shelf {copy.shelf}
+                {(copySummary.get(selectedBook.id)?.list ?? []).map((copy) => {
+                  const isReservedForMe = copy.status === 'reserved' && copy.reservedBy === user?.id;
+                  const isWaitlistedByMe = copy.waitlistUserId === user?.id;
+                  return (
+                    <div
+                      key={copy.id}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '8px',
+                        flexWrap: 'wrap',
+                        padding: '10px 12px',
+                        borderRadius: '10px',
+                        border: '1px solid var(--border)',
+                      }}
+                    >
+                      <div>
+                        <div style={{ fontWeight: 600, fontSize: '13.5px' }}>{copy.barcode}</div>
+                        <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                          Floor {copy.floor} · {copy.section} · {copy.rack} Shelf {copy.shelf}
+                        </div>
+                      </div>
+                      <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                        {(copy.status === 'available' || isReservedForMe) && (
+                          <>
+                            <Button size="sm" onClick={() => handleBorrowCopy(selectedBook, copy)}>
+                              <CheckCircle2 size={14} /> Borrow
+                            </Button>
+                            {copy.status === 'available' && (
+                              <Button size="sm" variant="secondary" onClick={() => handleReserveOrWaitlist(selectedBook, copy)}>
+                                Reserve
+                              </Button>
+                            )}
+                          </>
+                        )}
+                        {copy.status === 'loaned' && (
+                          <>
+                            <Badge tone="warning">loaned</Badge>
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              disabled={isWaitlistedByMe}
+                              onClick={() => handleReserveOrWaitlist(selectedBook, copy)}
+                            >
+                              <BellRing size={13} /> {isWaitlistedByMe ? 'Waitlisted' : 'Notify Me'}
+                            </Button>
+                          </>
+                        )}
+                        {copy.status !== 'available' && copy.status !== 'loaned' && !isReservedForMe && (
+                          <Badge tone="neutral">{copy.status}</Badge>
+                        )}
                       </div>
                     </div>
-                    {copy.status === 'available' ? (
-                      <Button size="sm" onClick={() => handleBorrowCopy(selectedBook, copy)}>
-                        <CheckCircle2 size={14} /> Borrow
-                      </Button>
-                    ) : (
-                      <Badge tone={copy.status === 'loaned' ? 'warning' : 'neutral'}>{copy.status}</Badge>
-                    )}
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           </div>

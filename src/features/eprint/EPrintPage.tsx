@@ -2,9 +2,9 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, CreditCard, FileText, Info, Printer, Receipt, Upload, XCircle } from 'lucide-react';
 import { Badge, Button, Card, Modal, Table, TableColumn, useToast } from '@/components/common';
 import { useAuth } from '@/features/authentication';
-import { kairoDataStore } from '@/services/dataStore';
+import { apiPost, isRemoteReady, kairoDataStore } from '@/services/dataStore';
 import { idbSaveFile } from '@/services/local';
-import { PrintJob, PrintPricingConfig, PrintStatus } from '@/types';
+import { NotificationItem, PrintJob, PrintPricingConfig, PrintStatus } from '@/types';
 import { formatDateTime } from '@/utils/date';
 import { inspectPdfBlob, parsePageRangeCount } from '@/utils/pdf';
 
@@ -32,8 +32,8 @@ export function calculatePrintCost(
         ? pricing.bwDouble
         : pricing.bwSingle
       : printSides === 'double'
-      ? pricing.colorDouble
-      : pricing.colorSingle;
+        ? pricing.colorDouble
+        : pricing.colorSingle;
   return Number((selectedPages * copies * rate).toFixed(2));
 }
 
@@ -49,7 +49,6 @@ export const EPrintPage: React.FC = () => {
     colorDouble: 7,
   });
 
-  // Upload & customization state
   const [fileName, setFileName] = useState('cs301-algorithms-exam-2025.pdf');
   const [fileBlobId, setFileBlobId] = useState<string | undefined>(undefined);
   const [totalPages, setTotalPages] = useState(6);
@@ -61,7 +60,6 @@ export const EPrintPage: React.FC = () => {
   const [printSides, setPrintSides] = useState<'single' | 'double'>('double');
   const [station, setStation] = useState('E-Print Kiosk #1 (Digital Library Zone)');
 
-  // Payment & Receipt modals
   const [payingJob, setPayingJob] = useState<PrintJob | null>(null);
   const [receiptJob, setReceiptJob] = useState<PrintJob | null>(null);
 
@@ -73,6 +71,11 @@ export const EPrintPage: React.FC = () => {
       }
     );
   }, []);
+
+  const visibleJobs = useMemo(
+    () => (user?.role === 'staff' ? jobs : jobs.filter((j) => !user || j.userId === user.id)),
+    [jobs, user]
+  );
 
   const selectedPageCount = useMemo(
     () => parsePageRangeCount(pageRange, totalPages),
@@ -124,6 +127,32 @@ export const EPrintPage: React.FC = () => {
   const createPrintOrder = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return;
+
+    if (await isRemoteReady()) {
+      try {
+        const res = await apiPost<{ job: PrintJob }>('/api/print-jobs', {
+          userId: user.id,
+          userName: user.name,
+          fileName,
+          fileBlobId,
+          totalPages,
+          selectedPages: selectedPageCount,
+          pageRange,
+          copies,
+          colourMode,
+          printSides,
+          station,
+        });
+        const next = [res.job, ...jobs];
+        setJobs(next);
+        await kairoDataStore.operations.savePrintJobs(next);
+        setPayingJob(res.job);
+        return;
+      } catch {
+        // Fallback to local creation
+      }
+    }
+
     const otp = String(Math.floor(100000 + Math.random() * 900000));
     const newJob: PrintJob = {
       id: `PRT-${Date.now().toString().slice(-4)}`,
@@ -150,6 +179,23 @@ export const EPrintPage: React.FC = () => {
   };
 
   const confirmSimulatedPayment = async (job: PrintJob) => {
+    if (await isRemoteReady()) {
+      try {
+        const res = await apiPost<{ job: PrintJob; notification: NotificationItem }>(
+          `/api/print-jobs/${job.id}/pay`
+        );
+        const next = jobs.map((j) => (j.id === job.id ? res.job : j));
+        setJobs(next);
+        await kairoDataStore.operations.savePrintJobs(next);
+        setPayingJob(null);
+        setReceiptJob(res.job);
+        notify(`Simulated payment confirmed. Your release OTP is ${res.job.otp}.`, 'success');
+        return;
+      } catch {
+        // Fallback below
+      }
+    }
+
     const updated: PrintJob = {
       ...job,
       paymentStatus: 'paid',
@@ -183,6 +229,21 @@ export const EPrintPage: React.FC = () => {
 
   const cancelBeforePrinting = async (job: PrintJob) => {
     if (job.status !== 'awaiting-payment' && job.status !== 'awaiting-otp') return;
+    if (await isRemoteReady()) {
+      try {
+        const res = await apiPost<{ job: PrintJob }>(`/api/print-jobs/${job.id}/status`, {
+          status: 'cancelled',
+        });
+        const next = jobs.map((j) => (j.id === job.id ? res.job : j));
+        setJobs(next);
+        await kairoDataStore.operations.savePrintJobs(next);
+        notify(`Cancelled job ${job.id}.`, 'info');
+        return;
+      } catch {
+        // Fallback below
+      }
+    }
+
     const next = jobs.map((j) =>
       j.id === job.id
         ? {
@@ -233,7 +294,11 @@ export const EPrintPage: React.FC = () => {
       key: 'otp',
       header: 'Release OTP',
       render: (j) =>
-        j.paymentStatus === 'paid' ? <Badge tone="primary">{j.otp}</Badge> : <span style={{ color: 'var(--text-subtle)' }}>Pay first</span>,
+        j.paymentStatus === 'paid' || j.paymentStatus === 'refunded' ? (
+          <Badge tone="primary">{j.otp}</Badge>
+        ) : (
+          <span style={{ color: 'var(--text-subtle)' }}>Pay first</span>
+        ),
     },
     {
       key: 'status',
@@ -394,15 +459,14 @@ export const EPrintPage: React.FC = () => {
           subtitle="Release happens only after Staff verifies your 6-digit OTP in the Staff Portal"
           action={
             <Badge tone="primary">
-              <Printer size={12} /> {jobs.length} jobs
+              <Printer size={12} /> {visibleJobs.length} jobs
             </Badge>
           }
         >
-          <Table columns={columns} data={jobs} rowKey={(j) => j.id} />
+          <Table columns={columns} data={visibleJobs} rowKey={(j) => j.id} />
         </Card>
       </div>
 
-      {/* Simulated Payment Modal */}
       <Modal
         open={Boolean(payingJob)}
         onClose={() => setPayingJob(null)}
@@ -436,7 +500,6 @@ export const EPrintPage: React.FC = () => {
         )}
       </Modal>
 
-      {/* Receipt & OTP Modal */}
       <Modal
         open={Boolean(receiptJob)}
         onClose={() => setReceiptJob(null)}

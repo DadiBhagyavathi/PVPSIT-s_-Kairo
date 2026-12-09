@@ -18,7 +18,13 @@ import {
 } from 'lucide-react';
 import { Badge, Button, Card, Table, TableColumn, useToast } from '@/components/common';
 import { useAuth } from '@/features/authentication';
-import { fetchPvpsitPortalSnapshot, kairoDataStore, triggerPvpsitPortalSync } from '@/services/dataStore';
+import {
+  apiPost,
+  fetchPvpsitPortalSnapshot,
+  isRemoteReady,
+  kairoDataStore,
+  triggerPvpsitPortalSync,
+} from '@/services/dataStore';
 import {
   AcademicDocument,
   Book,
@@ -77,9 +83,14 @@ export const DashboardPage: React.FC = () => {
     try {
       const fresh = await triggerPvpsitPortalSync();
       setPortalData(fresh);
-      notify('Synced latest holdings, timings, and staff from PVPSIT Central Library portal.', 'success');
+      notify(
+        fresh.source === 'live-portal'
+          ? 'Synced latest holdings, timings, and staff from PVPSIT Central Library portal.'
+          : 'Official site unreachable — refreshed cached PVPSIT baseline.',
+        fresh.source === 'live-portal' ? 'success' : 'info'
+      );
     } catch {
-      notify('Could not reach official PVPSIT portal right now.', 'warning');
+      notify('Could not reach backend portal sync API right now.', 'warning');
     } finally {
       setSyncingPortal(false);
     }
@@ -97,12 +108,33 @@ export const DashboardPage: React.FC = () => {
     [loans, user]
   );
 
-  const awaitingOtpCount = jobs.filter((j) => j.status === 'awaiting-otp').length;
-  const activeBookingCount = bookings.filter((b) => b.status === 'confirmed').length;
+  const awaitingOtpCount = jobs.filter((j) => j.status === 'awaiting-otp' && (user?.role === 'staff' || j.userId === user?.id)).length;
+  const activeBookingCount = bookings.filter((b) => (b.status === 'confirmed' || b.status === 'checked-in') && (user?.role === 'staff' || b.userId === user?.id)).length;
   const unreadNotifCount = notifications.filter((n) => !n.readAt).length;
   const savedBooksCount = readingList.filter((r) => !user || r.userId === user.id).length;
 
   const handleReturnLoan = async (loan: Loan) => {
+    if (await isRemoteReady()) {
+      try {
+        const res = await apiPost<{ loan: Loan; copy: BookCopy | null; availabilityNotif?: NotificationItem | null }>(
+          `/api/loans/${loan.id}/return`
+        );
+        const nextLoans = loans.map((l) => (l.id === loan.id ? res.loan : l));
+        const nextCopies = res.copy
+          ? copies.map((c) => (c.id === res.copy!.id ? res.copy! : c))
+          : copies;
+        setLoans(nextLoans);
+        setCopies(nextCopies);
+        await kairoDataStore.catalog.saveLoans(nextLoans);
+        await kairoDataStore.catalog.saveCopies(nextCopies);
+        const book = bookMap.get(loan.bookId);
+        notify(`Returned "${book?.title ?? loan.bookId}".`, 'success');
+        return;
+      } catch {
+        // Fallback below
+      }
+    }
+
     const nextLoans = loans.map((l) =>
       l.id === loan.id ? { ...l, status: 'returned' as const, returnDate: todayIso() } : l
     );
@@ -118,6 +150,19 @@ export const DashboardPage: React.FC = () => {
   };
 
   const handleRenewLoan = async (loan: Loan) => {
+    if (await isRemoteReady()) {
+      try {
+        const res = await apiPost<{ loan: Loan }>(`/api/loans/${loan.id}/renew`);
+        const nextLoans = loans.map((l) => (l.id === loan.id ? res.loan : l));
+        setLoans(nextLoans);
+        await kairoDataStore.catalog.saveLoans(nextLoans);
+        notify(`Extended due date to ${formatDate(res.loan.dueDate)}.`, 'info');
+        return;
+      } catch {
+        // Fallback below
+      }
+    }
+
     const nextDue = addDaysIso(7, new Date(loan.dueDate || todayIso()));
     const nextLoans = loans.map((l) =>
       l.id === loan.id ? { ...l, dueDate: nextDue, status: 'active' as const } : l

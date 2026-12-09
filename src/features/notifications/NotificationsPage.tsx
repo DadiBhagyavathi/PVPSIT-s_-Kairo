@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Bell, BellRing, CheckCheck, Info, Search, Trash2 } from 'lucide-react';
 import { Badge, Button, Card, useToast } from '@/components/common';
-import { kairoDataStore } from '@/services/dataStore';
+import { apiPost, isRemoteReady, kairoDataStore } from '@/services/dataStore';
 import { NotificationCategory, NotificationItem } from '@/types';
 import { formatDateTime } from '@/utils/date';
 import { generateDueReminders } from './reminderEngine';
@@ -64,6 +64,22 @@ export const NotificationsPage: React.FC = () => {
   };
 
   const runRemindersNow = async () => {
+    if (await isRemoteReady()) {
+      try {
+        const res = await apiPost<{ createdCount: number; notifications: NotificationItem[] }>('/api/reminders/run');
+        setItems(res.notifications);
+        await kairoDataStore.operations.saveNotifications(res.notifications);
+        if (res.createdCount > 0) {
+          notify(`Generated ${res.createdCount} new due/overdue reminder(s) (IST).`, 'success');
+        } else {
+          notify('No new reminders — duplicates and returned loans were skipped.', 'info');
+        }
+        return;
+      } catch {
+        // Fallback below
+      }
+    }
+
     const [loans, books, latest] = await Promise.all([
       kairoDataStore.catalog.getLoans(),
       kairoDataStore.catalog.getBooks(),
@@ -116,7 +132,7 @@ export const NotificationsPage: React.FC = () => {
       >
         <Info size={15} />
         <span>
-          Due-today &amp; overdue reminders run at 07:00 AM Asia/Kolkata only while the app is open in your browser (no reminders are sent when closed).
+          Due-today &amp; overdue reminders run at 07:00 AM Asia/Kolkata while the app is open in your browser (or on-demand via &quot;Run reminders now&quot;).
         </span>
       </div>
 
