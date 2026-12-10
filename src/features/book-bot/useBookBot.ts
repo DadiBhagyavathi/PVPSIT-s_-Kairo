@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useToast } from '@/components/common';
 import { useAuth } from '@/features/authentication';
-import { kairoDataStore } from '@/services/dataStore';
+import { apiPost, isRemoteReady, kairoDataStore } from '@/services/dataStore';
 import { Book, BookCopy, Loan, ReadingListItem } from '@/types';
 import { todayIso } from '@/utils/date';
 import {
@@ -14,11 +14,47 @@ import {
 export interface BotChatMessage {
   id: string;
   sender: 'user' | 'bot';
+  provider?: 'gemini' | 'catalog';
+  model?: string;
   text: string;
+  teluguText?: string;
+  spokenEn?: string;
+  spokenTe?: string;
+  spokenTePhonetic?: string;
   recommendations?: BotBookRecommendation[];
   detectedTopics?: string[];
   followUpPrompts?: string[];
   createdAt: string;
+}
+
+interface GeminiStatusResponse {
+  configured: boolean;
+  model: string;
+  endpoint: string;
+}
+
+interface GeminiChatResponse {
+  provider: 'gemini';
+  model: string;
+  reply: string;
+  teluguReply?: string;
+  spokenSummaryEn?: string;
+  spokenSummaryTe?: string;
+  spokenSummaryTePhonetic?: string;
+  recommendations?: BotBookRecommendation[];
+  detectedTopics?: string[];
+  followUpPrompts?: string[];
+}
+
+const GEMINI_KEY_STORAGE = 'kairo_gemini_api_key';
+
+function loadSavedGeminiKey(): string {
+  if (typeof window === 'undefined') return '';
+  try {
+    return window.localStorage.getItem(GEMINI_KEY_STORAGE) ?? '';
+  } catch {
+    return '';
+  }
 }
 
 const STARTER_PROMPTS = [
@@ -53,10 +89,16 @@ function buildWelcomeMessage(firstName: string | undefined, selectedInterests: s
     ? `Hi${firstName ? ` ${firstName}` : ''}! I'm **Kairo Book Bot**. I see you're interested in **${topicLabels.join(', ')}**. Ask me anything or tap a prompt below for tailored shelf picks!`
     : `Hi${firstName ? ` ${firstName}` : ''}! I'm **Kairo Book Bot**. Tell me what subjects, skills, or exams you're curious about — I'll recommend the best books from our library with live shelf availability.`;
 
+  const teluguIntro = `నమస్కారం${firstName ? ` ${firstName}` : ''}! నేను **కైరో బుక్ బాట్**. మీకు కావలసిన సబ్జెక్టులు లేదా పరీక్షల గురించి తెలుగు లేదా ఇంగ్లీష్‌లో అడగండి — లైబ్రరీ పుస్తకాలు మరియు ర్యాక్ వివరాలను వెంటనే చెబుతాను.`;
+
   return {
     id: 'bot-welcome',
     sender: 'bot',
     text: intro,
+    teluguText: teluguIntro,
+    spokenEn: intro,
+    spokenTe: teluguIntro,
+    spokenTePhonetic: `Namaskaram${firstName ? ` ${firstName}` : ''}! Nenu Kairo Book Bot. Meeku kavalsina books gurinchi Telugu leda English lo adagandi.`,
     followUpPrompts: STARTER_PROMPTS,
     createdAt: new Date().toISOString(),
   };
@@ -71,6 +113,10 @@ export function useBookBot() {
   const [loans, setLoans] = useState<Loan[]>([]);
   const [readingList, setReadingList] = useState<ReadingListItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [responding, setResponding] = useState(false);
+  const [geminiServerConfigured, setGeminiServerConfigured] = useState(false);
+  const [geminiModel, setGeminiModel] = useState('gemini-2.5-flash');
+  const [geminiApiKey, setGeminiApiKeyState] = useState<string>(() => loadSavedGeminiKey());
 
   const [selectedInterests, setSelectedInterests] = useState<string[]>(() =>
     loadSavedInterests(user?.id)
@@ -120,6 +166,42 @@ export function useBookBot() {
     };
   }, []);
 
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      if (!(await isRemoteReady())) return;
+      try {
+        const res = await fetch('/api/bot/gemini/status', {
+          headers: geminiApiKey ? { 'x-gemini-key': geminiApiKey } : undefined,
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as GeminiStatusResponse;
+        if (!active) return;
+        setGeminiServerConfigured(Boolean(data.configured));
+        if (data.model) setGeminiModel(data.model);
+      } catch {
+        // Ignore status check failures in offline mode
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [geminiApiKey]);
+
+  const setGeminiApiKey = useCallback((nextKey: string) => {
+    const trimmed = nextKey.trim();
+    setGeminiApiKeyState(trimmed);
+    if (typeof window !== 'undefined') {
+      if (trimmed) {
+        window.localStorage.setItem(GEMINI_KEY_STORAGE, trimmed);
+      } else {
+        window.localStorage.removeItem(GEMINI_KEY_STORAGE);
+      }
+    }
+  }, []);
+
+  const geminiReady = geminiServerConfigured || Boolean(geminiApiKey.trim());
+
   const savedBookIds = useMemo(
     () => new Set(readingList.filter((r) => !user || r.userId === user.id).map((r) => r.bookId)),
     [readingList, user]
@@ -150,7 +232,7 @@ export function useBookBot() {
   }, [user?.id]);
 
   const sendMessage = useCallback(
-    (rawText: string) => {
+    async (rawText: string) => {
       const trimmed = rawText.trim();
       if (!trimmed) return;
 
@@ -161,33 +243,90 @@ export function useBookBot() {
         createdAt: new Date().toISOString(),
       };
 
-      const reply = generateBotReply({
-        message: trimmed,
-        books,
-        copies,
-        loans,
-        readingList,
-        user,
-        context: {
-          ...context,
-          selectedInterests,
-        },
-      });
+      const appendLocalFallback = (prefixNote?: string) => {
+        const reply = generateBotReply({
+          message: trimmed,
+          books,
+          copies,
+          loans,
+          readingList,
+          user,
+          context: {
+            ...context,
+            selectedInterests,
+          },
+        });
 
-      const botMsg: BotChatMessage = {
-        id: `bot-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        sender: 'bot',
-        text: reply.reply,
-        recommendations: reply.recommendations,
-        detectedTopics: reply.detectedTopics,
-        followUpPrompts: reply.followUpPrompts,
-        createdAt: new Date().toISOString(),
+        const botMsg: BotChatMessage = {
+          id: `bot-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          sender: 'bot',
+          provider: 'catalog',
+          text: prefixNote ? `${prefixNote}\n\n${reply.reply}` : reply.reply,
+          teluguText: reply.teluguReply,
+          spokenEn: reply.spokenSummaryEn,
+          spokenTe: reply.spokenSummaryTe,
+          spokenTePhonetic: reply.spokenSummaryTePhonetic,
+          recommendations: reply.recommendations,
+          detectedTopics: reply.detectedTopics,
+          followUpPrompts: reply.followUpPrompts,
+          createdAt: new Date().toISOString(),
+        };
+
+        setContext(reply.nextContext);
+        setMessages((prev) => [...prev, botMsg]);
       };
 
-      setContext(reply.nextContext);
-      setMessages((prev) => [...prev, userMsg, botMsg]);
+      const canTryGemini = geminiReady && (await isRemoteReady());
+      if (!canTryGemini) {
+        setMessages((prev) => [...prev, userMsg]);
+        appendLocalFallback();
+        return;
+      }
+
+      setMessages((prev) => [...prev, userMsg]);
+      setResponding(true);
+      try {
+        const res = await apiPost<GeminiChatResponse>('/api/bot/chat', {
+          message: trimmed,
+          selectedInterests,
+          history: messages.slice(-6).map((m) => ({ sender: m.sender, text: m.text })),
+          user: user
+            ? {
+                id: user.id,
+                name: user.name,
+                role: user.role,
+                branch: user.branch,
+                semester: user.semester,
+              }
+            : null,
+          apiKey: geminiApiKey.trim() || undefined,
+        });
+
+        const botMsg: BotChatMessage = {
+          id: `bot-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          sender: 'bot',
+          provider: 'gemini',
+          model: res.model || geminiModel,
+          text: res.reply,
+          teluguText: res.teluguReply || undefined,
+          spokenEn: res.spokenSummaryEn || res.reply,
+          spokenTe: res.spokenSummaryTe || res.teluguReply || undefined,
+          spokenTePhonetic: res.spokenSummaryTePhonetic || undefined,
+          recommendations: res.recommendations,
+          detectedTopics: res.detectedTopics,
+          followUpPrompts: res.followUpPrompts,
+          createdAt: new Date().toISOString(),
+        };
+        setMessages((prev) => [...prev, botMsg]);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Gemini request failed';
+        notify(`Gemini fallback: ${msg}`, 'warning');
+        appendLocalFallback();
+      } finally {
+        setResponding(false);
+      }
     },
-    [books, copies, loans, readingList, user, context, selectedInterests]
+    [books, copies, loans, readingList, user, context, selectedInterests, geminiReady, geminiApiKey, geminiModel, messages, notify]
   );
 
   const suggestFromProfileInterests = useCallback(() => {
@@ -242,6 +381,11 @@ export function useBookBot() {
     readingList,
     savedBookIds,
     loading,
+    responding,
+    geminiReady,
+    geminiModel,
+    geminiApiKey,
+    setGeminiApiKey,
     messages,
     selectedInterests,
     toggleInterest,

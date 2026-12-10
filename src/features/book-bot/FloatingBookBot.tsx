@@ -14,6 +14,11 @@ export const FloatingBookBot: React.FC = () => {
   const {
     savedBookIds,
     loading,
+    responding,
+    geminiReady,
+    geminiModel,
+    geminiApiKey,
+    setGeminiApiKey,
     messages,
     selectedInterests,
     toggleInterest,
@@ -147,6 +152,11 @@ export const FloatingBookBot: React.FC = () => {
               messages={messages}
               savedBookIds={savedBookIds}
               loading={loading}
+              responding={responding}
+              geminiReady={geminiReady}
+              geminiModel={geminiModel}
+              geminiApiKey={geminiApiKey}
+              onSetGeminiApiKey={setGeminiApiKey}
               compact
               onSendMessage={sendMessage}
               onSaveBook={saveToReadingList}

@@ -14,6 +14,11 @@ import {
   withDatabase,
 } from './db.mjs';
 import {
+  askGeminiBookBot,
+  getGeminiStatus,
+  resolveGeminiApiKey,
+} from './geminiBot.mjs';
+import {
   createNapkinVisual,
   fetchNapkinVisualFile,
   getNapkinVisualStatus,
@@ -368,6 +373,82 @@ export function createKairoApp() {
       return res.status(502).json({
         error: err instanceof Error ? err.message : 'Failed to fetch Napkin AI visual asset',
       });
+    }
+  });
+
+  // Google Gemini AI Book Advisor Bot API
+  app.get('/api/bot/gemini/status', (req, res) => {
+    const clientKey = req.headers['x-gemini-key'];
+    const clientModel = req.query.model;
+    return res.json(getGeminiStatus(clientKey, clientModel));
+  });
+
+  app.post('/api/bot/chat', async (req, res) => {
+    try {
+      const { message, selectedInterests = [], history = [], user = null, apiKey, model } = req.body ?? {};
+      const cleanMessage = String(message || '').trim();
+      if (!cleanMessage) {
+        return res.status(400).json({ error: 'message is required for AI Book Bot.' });
+      }
+
+      const resolvedKey = resolveGeminiApiKey(apiKey || req.headers['x-gemini-key']);
+      if (!resolvedKey) {
+        return res.status(400).json({
+          error:
+            'Gemini API key is not configured. Add GEMINI_API_KEY in kairo/.env or paste your Gemini key in the AI Bot settings.',
+        });
+      }
+
+      const catalog = await withDatabase(async (db) => {
+        const [books, copies, readingList] = await Promise.all([
+          db.collection('books').find({}, { projection: { _id: 0 } }).toArray(),
+          db.collection('copies').find({}, { projection: { _id: 0 } }).toArray(),
+          db.collection('reading_list').find({}, { projection: { _id: 0 } }).toArray(),
+        ]);
+        return { books, copies, readingList };
+      });
+
+      const gemini = await askGeminiBookBot({
+        message: cleanMessage,
+        selectedInterests,
+        history,
+        user,
+        books: catalog.books,
+        copies: catalog.copies,
+        apiKey: resolvedKey,
+        model,
+      });
+
+      const bookById = new Map(catalog.books.map((b) => [b.id, b]));
+      const recommendations = (gemini.recommendedBookIds || [])
+        .map((id) => bookById.get(id))
+        .filter((b) => b && !b.archived)
+        .map((book, index) => {
+          const bookCopies = catalog.copies.filter((c) => c.bookId === book.id);
+          const availableCopies = bookCopies.filter((c) => c.status === 'available').length;
+          const totalCopies = bookCopies.length;
+          const inReadingList = catalog.readingList.some(
+            (r) => r.bookId === book.id && (!user?.id || r.userId === user.id)
+          );
+          return {
+            book,
+            score: Math.max(50, 98 - index * 6),
+            availableCopies,
+            totalCopies,
+            reasons: [`Gemini AI match · ${book.subject}`, `Located in Rack ${book.rackId}`],
+            inReadingList,
+          };
+        });
+
+      return res.json({
+        provider: 'gemini',
+        ...gemini,
+        recommendations,
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gemini AI Book Bot request failed';
+      const statusCode = /not configured|missing/i.test(msg) ? 400 : 502;
+      return res.status(statusCode).json({ error: msg });
     }
   });
 

@@ -38,9 +38,12 @@ test('supports login, discovery, library twin, seat booking, eprint, book bot, a
 
   // Student route guard check
   await page.goto('/staff-management');
-  await expect(page.getByText(/Staff Authorization Required/i)).toBeVisible();
+  await expect(page.getByText(/Librarian \/ Staff Authorization Required/i)).toBeVisible();
 
-  // Role switch to Staff & access Staff Portal
-  await page.getByLabel('Switch user role').selectOption('staff');
+  // Sign out to /login and sign in as Staff to access Staff Portal
+  await page.getByRole('button', { name: /Sign In as Librarian \/ Staff/i }).click();
+  await page.getByRole('button', { name: /Library Staff Demo Account/i }).click();
+  await expect(page.getByRole('heading', { name: /Librarian Command Center/i })).toBeVisible();
+  await page.getByRole('link', { name: /Staff & Analytics/i }).click();
   await expect(page.getByRole('heading', { name: /Staff Portal/i })).toBeVisible();
 });

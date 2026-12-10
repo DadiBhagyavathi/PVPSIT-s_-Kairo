@@ -233,6 +233,11 @@ export interface BotConversationContext {
 
 export interface BotReply {
   reply: string;
+  teluguReply: string;
+  spokenSummaryEn: string;
+  spokenSummaryTe: string;
+  spokenSummaryTePhonetic: string;
+  detectedLanguage: 'en' | 'te';
   recommendations: BotBookRecommendation[];
   detectedTopics: string[];
   followUpPrompts: string[];
@@ -319,8 +324,33 @@ const STOP_WORDS = new Set([
   'you',
 ]);
 
+const TELUGU_KEYWORD_EXPANSIONS: Array<[RegExp, string]> = [
+  [/మెషిన్\s*లెర్నింగ్|కృత్రిమ\s*మేధ|ఏఐ/g, ' machine learning ai '],
+  [/అల్గారిథమ్స్|అల్గారిథమ్|డేటా\s*స్ట్రక్చర్స్/g, ' algorithms data structures '],
+  [/ఆపరేటింగ్\s*సిస్టమ్స్|ఓఎస్/g, ' operating systems os '],
+  [/నెట్.?వర్క్స్|కంప్యూటర్\s*నెట్.?వర్క్స్/g, ' computer networks networking '],
+  [/డిస్ట్రిబ్యూటెడ్|డేటాబేస్|డీబీఎంఎస్/g, ' distributed systems database '],
+  [/జావా|సాఫ్ట్.?వేర్/g, ' java software engineering '],
+  [/ఎలక్ట్రానిక్స్|సిగ్నల్స్|ఈసీఈ/g, ' electronics signals ece '],
+  [/పవర్\s*సిస్టమ్స్|మెకానికల్|ఈఈఈ/g, ' power systems thermodynamics eee me '],
+  [/లెక్కలు|మాథ్స్|లీనియర్\s*ఆల్జీబ్రా/g, ' linear algebra math '],
+  [/గేట్|యూపీఎస్సీ|ఏపీపీఎస్సీ|పరీక్ష|పోటీ\s*పరీక్ష/g, ' gate upsc appsc competitive exam '],
+  [/అందుబాటులో|లైబ్రరీలో\s*ఉన్న/g, ' available '],
+  [/నమస్కారం|హలో|హాయ్|సహాయం/g, ' hello '],
+  [/తెలుగు\s*లో|telugu\s*lo|in\s*telugu/gi, ' telugu '],
+  [/pustakam|pustakalu|పుస్తకం|పుస్తకాలు|kavali|cheppu|చెప్పు/gi, ' books recommend '],
+];
+
+function containsTeluguScript(value: string): boolean {
+  return /[\u0C00-\u0C7F]/.test(value);
+}
+
 function normalizeText(value: string): string {
-  return value.toLowerCase().replace(/[^a-z0-9+.#\s-]/g, ' ').replace(/\s+/g, ' ').trim();
+  let expanded = value;
+  for (const [pattern, replacement] of TELUGU_KEYWORD_EXPANSIONS) {
+    expanded = expanded.replace(pattern, replacement);
+  }
+  return expanded.toLowerCase().replace(/[^a-z0-9+.#\s-]/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
 function tokenize(value: string): string[] {
@@ -633,25 +663,59 @@ export function generateBotReply(input: GenerateBotReplyInput): BotReply {
 
   const recommendations = scored.slice(0, limit);
   const detectedTopics = activeTopics.map((t) => t.label);
+  const asksTelugu = containsTeluguScript(message) || /\btelugu\b/i.test(normalizedMsg);
 
-  // Build natural conversational response
+  // Build natural conversational response (English + Telugu)
   let reply: string;
+  let teluguReply: string;
   if (isGreetingOnly && activeTopics.length === 0) {
     const branchNote =
       user && user.branch !== 'Central Library'
         ? ` for **${user.branch}${user.semester !== 'Staff' ? ` · Sem ${user.semester}` : ''}**`
         : '';
     reply = `Hi${user ? ` ${user.name.split(' ')[0]}` : ''}! Tell me what topics you're excited to explore (for example *"machine learning from scratch"*, *"backend system design"*, *"GATE CSE prep"*, or *"analog circuits"*), and I'll pick the best books from the Kairo catalog${branchNote} with live shelf availability.`;
+    teluguReply = `నమస్కారం${user ? ` ${user.name.split(' ')[0]}` : ''}! మీకు ఏ సబ్జెక్ట్ లేదా పరీక్ష పుస్తకాలు కావాలో ఇంగ్లీష్ లేదా తెలుగులో అడగండి — లైబ్రరీలో అందుబాటులో ఉన్న ఉత్తమ పుస్తకాలు మరియు ర్యాక్ వివరాలను నేను చూపిస్తాను.`;
   } else if (refBook) {
     reply = `If you enjoyed **${refBook.title.replace(' (Sample)', '')}**, here are ${recommendations.length} closely related books in our library based on subject, DDC area, and your profile:`;
+    teluguReply = `**${refBook.title.replace(' (Sample)', '')}** తరహాలో మీకు ఉపయోగపడే ${recommendations.length} సంబంధిత పుస్తకాలు లైబ్రరీలో ఉన్నాయి:`;
   } else if (detectedTopics.length > 0) {
     const availCount = recommendations.filter((r) => r.availableCopies > 0).length;
     reply = `Based on your interest in **${detectedTopics.join(', ')}**${preferredBranch ? ` (${preferredBranch})` : ''}, I found ${recommendations.length} strong matches — ${availCount} currently available on the shelves:`;
+    teluguReply = `మీ ఆసక్తి (**${detectedTopics.join(', ')}**) ప్రకారం ${recommendations.length} ముఖ్యమైన పుస్తకాలు గుర్తించాము — వాటిలో ${availCount} ప్రస్తుతం షెల్ఫ్‌లలో అందుబాటులో ఉన్నాయి:`;
   } else if (preferredBranch || preferredSemester || msgTokens.length > 0) {
     reply = `Here are the top ${recommendations.length} catalog recommendations matching **"${message.trim()}"**${availableOnly ? ' (filtered to available copies)' : ''}:`;
+    teluguReply = `"${message.trim()}" అంశానికి సరిపోయే ${recommendations.length} లైబ్రరీ పుస్తకాల సిఫార్సులు ఇక్కడ ఉన్నాయి:`;
   } else {
     reply = `Here are ${recommendations.length} personalized recommendations from the Kairo catalog:`;
+    teluguReply = `మీ ప్రొఫైల్ ఆధారంగా ${recommendations.length} ప్రత్యేక లైబ్రరీ పుస్తకాల సిఫార్సులు:`;
   }
+
+  const topForSpeech = recommendations.slice(0, 2);
+  const spokenPicksEn = topForSpeech
+    .map((r) => `${r.book.title.replace(' (Sample)', '')} at ${r.book.rackId}, ${r.availableCopies} copies available`)
+    .join('; ');
+  const spokenPicksTe = topForSpeech
+    .map(
+      (r) =>
+        `${r.book.title.replace(' (Sample)', '')}, ${r.book.rackId} షెల్ఫ్ ${r.book.shelf} లో ఉంది, ${r.availableCopies} కాపీలు అందుబాటులో ఉన్నాయి`
+    )
+    .join('. ');
+
+  const spokenPicksTePhonetic = topForSpeech
+    .map(
+      (r) =>
+        `${r.book.title.replace(' (Sample)', '')}, ${r.book.rackId} shelf ${r.book.shelf} lo undi, ${r.availableCopies} copies andubaatu lo unnayi`
+    )
+    .join('. ');
+
+  const spokenSummaryEn =
+    topForSpeech.length > 0 && !isGreetingOnly ? `${reply} Top picks: ${spokenPicksEn}.` : reply;
+  const spokenSummaryTe =
+    topForSpeech.length > 0 && !isGreetingOnly ? `${teluguReply} ${spokenPicksTe}.` : teluguReply;
+  const spokenSummaryTePhonetic =
+    topForSpeech.length > 0 && !isGreetingOnly
+      ? `Telugu lo: Mee kosam library lo mukhyamaina pustakaalu: ${spokenPicksTePhonetic}.`
+      : `Namaskaram! Meeku kavalsina books gurinchi adagandi.`;
 
   const followUpPrompts: string[] = [];
   if (!availableOnly) {
@@ -672,6 +736,11 @@ export function generateBotReply(input: GenerateBotReplyInput): BotReply {
 
   return {
     reply,
+    teluguReply,
+    spokenSummaryEn,
+    spokenSummaryTe,
+    spokenSummaryTePhonetic,
+    detectedLanguage: asksTelugu ? 'te' : 'en',
     recommendations,
     detectedTopics,
     followUpPrompts: followUpPrompts.slice(0, 3),

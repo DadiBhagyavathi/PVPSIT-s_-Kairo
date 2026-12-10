@@ -77,4 +77,21 @@ describe('bookBotEngine', () => {
       )
     ).toBe(true);
   });
+
+  it('understands Telugu queries and generates bilingual English + Telugu voice summaries', () => {
+    const res = generateBotReply({
+      message: 'మెషిన్ లెర్నింగ్ పుస్తకాలు చెప్పు',
+      books: SEED_BOOKS,
+      copies: SEED_COPIES,
+      loans: SEED_LOANS,
+      readingList: SEED_READING_LIST,
+    });
+
+    expect(res.detectedLanguage).toBe('te');
+    expect(res.detectedTopics).toContain('AI & Machine Learning');
+    expect(res.teluguReply).toContain('పుస్తకాలు');
+    expect(res.spokenSummaryTe).toContain('కాపీలు అందుబాటులో ఉన్నాయి');
+    expect(res.spokenSummaryTePhonetic).toContain('Telugu lo:');
+    expect(res.spokenSummaryEn).toContain('Top picks:');
+  });
 });

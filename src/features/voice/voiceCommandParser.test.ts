@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { splitSpeechChunks } from './useVoiceCommands';
 import { parseVoiceCommand } from './voiceCommandParser';
 
 describe('parseVoiceCommand', () => {
@@ -47,5 +48,15 @@ describe('parseVoiceCommand', () => {
       type: 'bot-query',
       prompt: 'I am interested in backend distributed systems',
     });
+  });
+
+  it('splits long bot replies into clean short chunks for continuous TTS playback', () => {
+    const longReply =
+      '**Deep Learning** is available in **Rack C2** right now. You can also explore **Pattern Recognition and Machine Learning** for Bayesian foundations, neural architectures, and statistical evaluation metrics across graduate coursework.';
+    const chunks = splitSpeechChunks(longReply, 90);
+    expect(chunks.length).toBeGreaterThanOrEqual(2);
+    expect(chunks.every((c) => c.length <= 90)).toBe(true);
+    expect(chunks.join(' ')).not.toContain('**');
+    expect(chunks.join(' ')).toContain('Deep Learning');
   });
 });

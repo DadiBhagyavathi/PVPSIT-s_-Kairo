@@ -148,35 +148,47 @@ export const LoginPage: React.FC = () => {
               <ShieldCheck size={14} /> Demo Accounts (Click to Sign In)
             </div>
             <div style={{ display: 'grid', gap: '8px' }}>
-              {DEMO_ACCOUNTS.map((demo) => (
-                <button
-                  key={demo.email}
-                  type="button"
-                  onClick={() => fillAndSignIn(demo.email, demo.password)}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    padding: '10px 12px',
-                    borderRadius: '10px',
-                    border: '1px solid var(--border)',
-                    background: 'var(--surface-muted)',
-                    color: 'var(--text)',
-                    cursor: 'pointer',
-                    textAlign: 'left',
-                  }}
-                >
-                  <div>
-                    <div style={{ fontWeight: 700, fontSize: '13.5px' }}>{demo.label}</div>
-                    <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                      <code>{demo.email}</code> / <code>{demo.password}</code>
+              {DEMO_ACCOUNTS.map((demo) => {
+                const roleSummary =
+                  demo.user.role === 'staff'
+                    ? 'Librarian Command Center · All Students & OTP Desk'
+                    : demo.user.role === 'faculty'
+                      ? 'Faculty Portal · Research Papers, Visual Studio & Own Loans'
+                      : 'Student Portal · Personal Loans, Bookings & Own E-Print';
+                return (
+                  <button
+                    key={demo.email}
+                    type="button"
+                    onClick={() => fillAndSignIn(demo.email, demo.password)}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      padding: '10px 12px',
+                      borderRadius: '10px',
+                      border: '1px solid var(--border)',
+                      background: 'var(--surface-muted)',
+                      color: 'var(--text)',
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                      gap: '10px',
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontWeight: 700, fontSize: '13.5px' }}>{demo.label}</div>
+                      <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                        <code>{demo.email}</code> / <code>{demo.password}</code> · {demo.user.memberCode}
+                      </div>
+                      <div style={{ fontSize: '11.5px', color: 'var(--text-subtle)', marginTop: '2px' }}>
+                        {roleSummary}
+                      </div>
                     </div>
-                  </div>
-                  <Badge tone={demo.user.role === 'staff' ? 'primary' : 'info'}>
-                    {demo.user.role}
-                  </Badge>
-                </button>
-              ))}
+                    <Badge tone={demo.user.role === 'staff' ? 'primary' : demo.user.role === 'faculty' ? 'success' : 'info'}>
+                      {demo.user.role === 'staff' ? 'Librarian' : demo.user.role}
+                    </Badge>
+                  </button>
+                );
+              })}
             </div>
             <div
               style={{

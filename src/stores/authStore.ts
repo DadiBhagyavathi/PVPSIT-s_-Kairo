@@ -17,9 +17,8 @@ interface AuthState {
 function getInitialUser(): User | null {
   if (typeof window === 'undefined') return null;
   const stored = readStorage<User | null | 'signed_out'>(AUTH_KEY, null);
-  if (stored === 'signed_out') return null;
-  if (stored) return stored;
-  return DEMO_ACCOUNTS[0].user;
+  if (!stored || stored === 'signed_out') return null;
+  return stored;
 }
 
 export const useAuthStore = create<AuthState>((set, get) => ({

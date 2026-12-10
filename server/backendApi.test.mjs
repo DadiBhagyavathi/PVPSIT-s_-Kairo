@@ -290,5 +290,27 @@ describe('Kairo Express Backend API', () => {
     const napkinStatus = await fetch(`${baseUrl}/api/napkin/status`);
     expect(napkinStatus.status).toBe(200);
     expect((await napkinStatus.json()).endpoint).toBe('https://api.napkin.ai/v1/visual');
+
+    const geminiStatus = await fetch(`${baseUrl}/api/bot/gemini/status`);
+    expect(geminiStatus.status).toBe(200);
+    const geminiStatusData = await geminiStatus.json();
+    expect(geminiStatusData.endpoint).toContain('generativelanguage.googleapis.com');
+
+    const geminiEmptyMsg = await fetch(`${baseUrl}/api/bot/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: '' }),
+    });
+    expect(geminiEmptyMsg.status).toBe(400);
+
+    const geminiNoKey = await fetch(`${baseUrl}/api/bot/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: 'Recommend ML books', apiKey: '' }),
+    });
+    if (!geminiStatusData.configured) {
+      expect(geminiNoKey.status).toBe(400);
+      expect((await geminiNoKey.json()).error).toContain('Gemini API key');
+    }
   });
 });

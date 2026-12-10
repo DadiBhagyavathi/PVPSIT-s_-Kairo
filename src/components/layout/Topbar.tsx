@@ -1,12 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Bell, Clock, Database, LogOut, Mic, MicOff, Moon, Search, Sun } from 'lucide-react';
+import { Bell, Clock, Database, LogOut, Mic, MicOff, Moon, Search, ShieldCheck, Sun } from 'lucide-react';
 import { Badge, Button, useToast } from '@/components/common';
 import { useAuth } from '@/features/authentication';
 import { useVoiceCommands } from '@/features/voice';
 import { ActiveDatabaseLabel, getActiveDatabaseLabel } from '@/services/dataStore';
 import { useThemeStore } from '@/stores/themeStore';
-import { UserRole } from '@/types';
 import { formatIstClock } from '@/utils/date';
 
 interface TopbarProps {
@@ -14,7 +13,7 @@ interface TopbarProps {
 }
 
 export const Topbar: React.FC<TopbarProps> = ({ unreadCount }) => {
-  const { user, loginAsRole, logout } = useAuth();
+  const { user, logout } = useAuth();
   const { theme, setTheme, toggleTheme } = useThemeStore();
   const navigate = useNavigate();
   const { notify } = useToast();
@@ -156,20 +155,17 @@ export const Topbar: React.FC<TopbarProps> = ({ unreadCount }) => {
         </Badge>
 
         {user && (
-          <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12.5px', color: 'var(--text-muted)' }}>
-            <span>Demo:</span>
-            <select
-              aria-label="Switch user role"
-              className="kairo-select"
-              style={{ width: 'auto', height: '34px', padding: '4px 10px', fontSize: '13px' }}
-              value={user.role}
-              onChange={(e) => loginAsRole(e.target.value as UserRole)}
-            >
-              <option value="student">Student</option>
-              <option value="faculty">Faculty</option>
-              <option value="staff">Staff</option>
-            </select>
-          </label>
+          <Badge
+            tone={user.role === 'staff' ? 'primary' : user.role === 'faculty' ? 'info' : 'neutral'}
+            title={`Signed in as ${user.name} (${user.memberCode})`}
+          >
+            <ShieldCheck size={12} />{' '}
+            {user.role === 'staff'
+              ? `Librarian · ${user.memberCode}`
+              : user.role === 'faculty'
+                ? `Faculty · ${user.memberCode}`
+                : `Student · ${user.memberCode}`}
+          </Badge>
         )}
 
         <Button

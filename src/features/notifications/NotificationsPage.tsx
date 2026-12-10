@@ -41,17 +41,25 @@ export const NotificationsPage: React.FC = () => {
     kairoDataStore.operations.getNotifications().then(setItems);
   }, []);
 
-  const unreadCount = useMemo(() => items.filter((n) => !n.readAt).length, [items]);
+  const visibleItems = useMemo(
+    () =>
+      items.filter(
+        (item) => !user || user.role === 'staff' || item.userId === user.id || item.userId === 'ALL'
+      ),
+    [items, user]
+  );
+
+  const unreadCount = useMemo(() => visibleItems.filter((n) => !n.readAt).length, [visibleItems]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return items.filter((item) => {
+    return visibleItems.filter((item) => {
       if (filter === 'unread' && item.readAt) return false;
       if (filter !== 'all' && filter !== 'unread' && item.category !== filter) return false;
       if (!q) return true;
       return `${item.title} ${item.message} ${item.category}`.toLowerCase().includes(q);
     });
-  }, [items, filter, query]);
+  }, [visibleItems, filter, query]);
 
   const markRead = async (id: string) => {
     const now = new Date().toISOString();
@@ -62,14 +70,21 @@ export const NotificationsPage: React.FC = () => {
 
   const markAllRead = async () => {
     const now = new Date().toISOString();
-    const next = items.map((n) => ({ ...n, readAt: n.readAt ?? now }));
+    const next = items.map((n) =>
+      !user || user.role === 'staff' || n.userId === user.id || n.userId === 'ALL'
+        ? { ...n, readAt: n.readAt ?? now }
+        : n
+    );
     setItems(next);
     await kairoDataStore.operations.saveNotifications(next);
-    notify('All notifications marked as read.', 'success');
+    notify('All visible notifications marked as read.', 'success');
   };
 
   const clearRead = async () => {
-    const next = items.filter((n) => !n.readAt);
+    const next = items.filter((n) => {
+      const isMine = !user || user.role === 'staff' || n.userId === user.id || n.userId === 'ALL';
+      return !(isMine && n.readAt);
+    });
     setItems(next);
     await kairoDataStore.operations.saveNotifications(next);
     notify('Cleared read notifications.', 'info');
@@ -113,7 +128,8 @@ export const NotificationsPage: React.FC = () => {
 
   const sendQuickReminder = async (e: React.FormEvent) => {
     e.preventDefault();
-    const id = quickId.trim();
+    const isStaff = user?.role === 'staff';
+    const id = isStaff ? quickId.trim() : (user?.memberCode || user?.id || '').trim();
     if (!id) {
       notify('Enter a Student Registration No, Loan ID, or Book Copy ID.', 'warning');
       return;
@@ -204,25 +220,50 @@ export const NotificationsPage: React.FC = () => {
         </span>
       </div>
 
-      <Card
-        title="Quick Due-Book Reminder by Reg No / Loan ID / Book ID"
-        subtitle="Enter a student's registration number (e.g. 22501A0542), Loan ID (LN-2001), or Book Copy Barcode (PVP-CSE-1001) to send an immediate return alert"
-        style={{ marginBottom: '16px' }}
-      >
-        <form onSubmit={sendQuickReminder} style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-          <input
-            className="kairo-input"
-            style={{ flex: '1 1 260px' }}
-            placeholder="Reg No (22501A0542), Loan ID (LN-2001), or Copy Barcode (PVP-CSE-1001)"
-            value={quickId}
-            onChange={(e) => setQuickId(e.target.value)}
-          />
-          <Button type="submit" variant="primary" disabled={sendingQuick}>
-            <BellRing size={15} />
-            <span>{sendingQuick ? 'Sending…' : 'Send Quick Due Reminder'}</span>
-          </Button>
-        </form>
-      </Card>
+      {user?.role === 'staff' ? (
+        <Card
+          title="Librarian Quick Reminder Dispatch (All Students & Faculty)"
+          subtitle="Enter any student's Registration No (e.g. 22501A0542, 22501A4218), Loan ID, or Copy Barcode to send an instant due alert"
+          style={{ marginBottom: '16px' }}
+        >
+          <form onSubmit={sendQuickReminder} style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginBottom: '10px' }}>
+            <input
+              className="kairo-input"
+              style={{ flex: '1 1 260px' }}
+              placeholder="Reg No (22501A0542), Loan ID (LN-501), or Copy Barcode"
+              value={quickId}
+              onChange={(e) => setQuickId(e.target.value)}
+            />
+            <Button type="submit" variant="primary" disabled={sendingQuick}>
+              <BellRing size={15} />
+              <span>{sendingQuick ? 'Sending…' : 'Send Student Reminder'}</span>
+            </Button>
+          </form>
+          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+            {CAMPUS_MEMBERS.filter((m) => m.role !== 'staff').map((m) => (
+              <Button key={m.id} size="sm" variant="secondary" onClick={() => setQuickId(m.memberCode)}>
+                {m.name} ({m.memberCode})
+              </Button>
+            ))}
+          </div>
+        </Card>
+      ) : (
+        <Card
+          title="My Quick Due-Book Reminder"
+          subtitle={`Personal check for your registered ID: ${user?.memberCode ?? user?.id}`}
+          style={{ marginBottom: '16px' }}
+        >
+          <form onSubmit={sendQuickReminder} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+            <span style={{ fontSize: '13.5px', color: 'var(--text-muted)' }}>
+              Check your active loans and generate an instant IST due-date alert for <strong>{user?.name}</strong> (<code>{user?.memberCode}</code>).
+            </span>
+            <Button type="submit" variant="primary" disabled={sendingQuick}>
+              <BellRing size={15} />
+              <span>{sendingQuick ? 'Checking…' : 'Send My Due Reminder'}</span>
+            </Button>
+          </form>
+        </Card>
+      )}
 
       <Card style={{ marginBottom: '16px' }}>
         <div style={{ display: 'grid', gap: '12px' }}>

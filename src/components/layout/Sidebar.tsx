@@ -38,55 +38,116 @@ interface NavItem {
 export const Sidebar: React.FC<SidebarProps> = ({ unreadCount }) => {
   const { user } = useAuth();
 
-  const groups: Array<{ title: string; items: NavItem[] }> = [
-    {
-      title: 'Overview',
-      items: [
-        { to: '/dashboard', label: 'Dashboard', icon: <LayoutDashboard size={17} /> },
-        { to: '/pvpsit-portal', label: 'PVPSIT Portal', icon: <Globe size={17} /> },
-        { to: '/national-library', label: 'National Library', icon: <Landmark size={17} /> },
-        { to: '/notifications', label: 'Notifications', icon: <Bell size={17} />, badge: unreadCount },
-      ],
-    },
-    {
-      title: 'Discover & Navigate',
-      items: [
-        { to: '/discover', label: 'Book Discovery', icon: <Compass size={17} /> },
-        { to: '/recommendations', label: 'Recommendations', icon: <Sparkles size={17} /> },
-        { to: '/book-bot', label: 'AI Book Bot', icon: <Bot size={17} /> },
-        { to: '/library-twin', label: 'Library Twin Map', icon: <MapPin size={17} /> },
-      ],
-    },
-    {
-      title: 'Academic & Digital',
-      items: [
-        { to: '/visual-studio', label: 'PDF & Visual Studio', icon: <Network size={17} /> },
-        { to: '/research-papers', label: 'Research & Journals', icon: <FlaskConical size={17} /> },
-        { to: '/exam-alerts', label: 'Exam Alerts (Live)', icon: <BellRing size={17} /> },
-        { to: '/exam-hub', label: 'Exam Hub', icon: <GraduationCap size={17} /> },
-        { to: '/digital-library', label: 'Digital Library', icon: <Library size={17} /> },
-        { to: '/academic-documents', label: 'Academic Repo', icon: <FileCheck2 size={17} /> },
-      ],
-    },
-    {
-      title: 'Campus Services',
-      items: [
-        { to: '/bookings', label: 'Seat Pre-Booking', icon: <CalendarClock size={17} /> },
-        { to: '/eprint', label: 'E-Print Flow', icon: <Printer size={17} /> },
-      ],
-    },
-    {
-      title: 'Staff Portal',
-      items: [
-        {
-          to: '/staff-management',
-          label: 'Staff & Analytics',
-          icon: <Users size={17} />,
-          roles: ['staff'],
-        },
-      ],
-    },
-  ];
+  const roleSubtitle =
+    user?.role === 'staff'
+      ? 'Librarian Command Center'
+      : user?.role === 'faculty'
+        ? 'Faculty & Research Portal'
+        : `Student Portal · ${user?.memberCode ?? 'PVPSIT'}`;
+
+  const groups: Array<{ title: string; items: NavItem[] }> =
+    user?.role === 'staff'
+      ? [
+          {
+            title: 'Librarian Operations',
+            items: [
+              { to: '/dashboard', label: 'Command Center', icon: <LayoutDashboard size={17} /> },
+              { to: '/staff-management', label: 'Staff & Analytics', icon: <Users size={17} />, roles: ['staff'] },
+              { to: '/notifications', label: 'All Campus Alerts', icon: <Bell size={17} />, badge: unreadCount },
+            ],
+          },
+          {
+            title: 'Catalog & Floor Map',
+            items: [
+              { to: '/discover', label: 'Book Discovery', icon: <Compass size={17} /> },
+              { to: '/library-twin', label: 'Library Twin Map', icon: <MapPin size={17} /> },
+              { to: '/bookings', label: 'Seat Pre-Booking', icon: <CalendarClock size={17} /> },
+              { to: '/eprint', label: 'E-Print Flow', icon: <Printer size={17} /> },
+            ],
+          },
+          {
+            title: 'Academic & Portals',
+            items: [
+              { to: '/pvpsit-portal', label: 'PVPSIT Portal', icon: <Globe size={17} /> },
+              { to: '/national-library', label: 'National Library', icon: <Landmark size={17} /> },
+              { to: '/research-papers', label: 'Research & Journals', icon: <FlaskConical size={17} /> },
+              { to: '/visual-studio', label: 'PDF & Visual Studio', icon: <Network size={17} /> },
+              { to: '/exam-alerts', label: 'Exam Alerts (Live)', icon: <BellRing size={17} /> },
+              { to: '/academic-documents', label: 'Academic Repo', icon: <FileCheck2 size={17} /> },
+            ],
+          },
+        ]
+      : user?.role === 'faculty'
+        ? [
+            {
+              title: 'Faculty Workspace',
+              items: [
+                { to: '/dashboard', label: 'Dashboard', icon: <LayoutDashboard size={17} /> },
+                { to: '/research-papers', label: 'Research & Journals', icon: <FlaskConical size={17} /> },
+                { to: '/visual-studio', label: 'PDF & Visual Studio', icon: <Network size={17} /> },
+                { to: '/academic-documents', label: 'Academic Repo', icon: <FileCheck2 size={17} /> },
+                { to: '/notifications', label: 'Notifications', icon: <Bell size={17} />, badge: unreadCount },
+              ],
+            },
+            {
+              title: 'Catalog & Navigation',
+              items: [
+                { to: '/discover', label: 'Book Discovery', icon: <Compass size={17} /> },
+                { to: '/recommendations', label: 'Recommendations', icon: <Sparkles size={17} /> },
+                { to: '/book-bot', label: 'AI Book Bot', icon: <Bot size={17} /> },
+                { to: '/library-twin', label: 'Library Twin Map', icon: <MapPin size={17} /> },
+              ],
+            },
+            {
+              title: 'Portals & Services',
+              items: [
+                { to: '/pvpsit-portal', label: 'PVPSIT Portal', icon: <Globe size={17} /> },
+                { to: '/national-library', label: 'National Library', icon: <Landmark size={17} /> },
+                { to: '/digital-library', label: 'Digital Library', icon: <Library size={17} /> },
+                { to: '/exam-alerts', label: 'Exam Alerts (Live)', icon: <BellRing size={17} /> },
+                { to: '/bookings', label: 'Seat Pre-Booking', icon: <CalendarClock size={17} /> },
+                { to: '/eprint', label: 'E-Print Flow', icon: <Printer size={17} /> },
+              ],
+            },
+          ]
+        : [
+            {
+              title: 'My Overview',
+              items: [
+                { to: '/dashboard', label: 'Dashboard', icon: <LayoutDashboard size={17} /> },
+                { to: '/notifications', label: 'Notifications', icon: <Bell size={17} />, badge: unreadCount },
+                { to: '/pvpsit-portal', label: 'PVPSIT Portal', icon: <Globe size={17} /> },
+                { to: '/national-library', label: 'National Library', icon: <Landmark size={17} /> },
+              ],
+            },
+            {
+              title: 'Discover & Navigate',
+              items: [
+                { to: '/discover', label: 'Book Discovery', icon: <Compass size={17} /> },
+                { to: '/recommendations', label: 'Recommendations', icon: <Sparkles size={17} /> },
+                { to: '/book-bot', label: 'AI Book Bot', icon: <Bot size={17} /> },
+                { to: '/library-twin', label: 'Library Twin Map', icon: <MapPin size={17} /> },
+              ],
+            },
+            {
+              title: 'Study, Research & Exams',
+              items: [
+                { to: '/visual-studio', label: 'PDF & Visual Studio', icon: <Network size={17} /> },
+                { to: '/exam-alerts', label: 'Exam Alerts (Live)', icon: <BellRing size={17} /> },
+                { to: '/exam-hub', label: 'Exam Hub', icon: <GraduationCap size={17} /> },
+                { to: '/research-papers', label: 'Research & Journals', icon: <FlaskConical size={17} /> },
+                { to: '/digital-library', label: 'Digital Library', icon: <Library size={17} /> },
+                { to: '/academic-documents', label: 'Academic Repo', icon: <FileCheck2 size={17} /> },
+              ],
+            },
+            {
+              title: 'My Campus Services',
+              items: [
+                { to: '/bookings', label: 'Seat Pre-Booking', icon: <CalendarClock size={17} /> },
+                { to: '/eprint', label: 'E-Print Flow', icon: <Printer size={17} /> },
+              ],
+            },
+          ];
 
   return (
     <aside className="kairo-sidebar" aria-label="Primary navigation">
@@ -98,7 +159,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ unreadCount }) => {
           <div style={{ fontWeight: 800, fontSize: '17px', letterSpacing: '-0.02em', color: '#fff' }}>
             KAIRO
           </div>
-          <div style={{ fontSize: '11px', color: '#cbd5e1' }}>PVPSIT Central Library</div>
+          <div style={{ fontSize: '11px', color: '#cbd5e1' }}>{roleSubtitle}</div>
         </div>
       </div>
 

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Outlet } from 'react-router-dom';
+import { useAuth } from '@/features/authentication';
 import { FloatingBookBot } from '@/features/book-bot';
 import { generateDueReminders, getKolkataDateAndHour } from '@/features/notifications/reminderEngine';
 import { kairoDataStore } from '@/services/dataStore';
@@ -8,14 +9,18 @@ import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
 
 export const AppShell: React.FC = () => {
+  const { user } = useAuth();
   const [unreadCount, setUnreadCount] = useState(0);
 
   useEffect(() => {
     let active = true;
+    const isVisibleToUser = (targetUserId: string) =>
+      !user || user.role === 'staff' || targetUserId === user.id || targetUserId === 'ALL';
+
     const sync = async () => {
       const items = await kairoDataStore.operations.getNotifications();
       if (active) {
-        setUnreadCount(items.filter((n) => !n.readAt).length);
+        setUnreadCount(items.filter((n) => !n.readAt && isVisibleToUser(n.userId)).length);
       }
 
       // Run 07:00 Asia/Kolkata reminder check while app tab is open
@@ -29,7 +34,7 @@ export const AppShell: React.FC = () => {
         if (createdCount > 0) {
           await kairoDataStore.operations.saveNotifications(nextNotifications);
           if (active) {
-            setUnreadCount(nextNotifications.filter((n) => !n.readAt).length);
+            setUnreadCount(nextNotifications.filter((n) => !n.readAt && isVisibleToUser(n.userId)).length);
           }
         }
       }
@@ -41,7 +46,7 @@ export const AppShell: React.FC = () => {
       active = false;
       window.clearInterval(timer);
     };
-  }, []);
+  }, [user]);
 
   return (
     <div className="kairo-shell">

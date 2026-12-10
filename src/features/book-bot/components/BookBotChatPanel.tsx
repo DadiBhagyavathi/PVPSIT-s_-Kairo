@@ -5,6 +5,7 @@ import {
   BookmarkPlus,
   Bot,
   Compass,
+  KeyRound,
   MapPin,
   Mic,
   MicOff,
@@ -15,7 +16,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { Badge, Button, useToast } from '@/components/common';
-import { useVoiceCommands } from '@/features/voice';
+import { useVoiceCommands, VoiceOutputLang, VoiceRecognitionLang } from '@/features/voice';
 import { Book } from '@/types';
 import { BotChatMessage } from '../useBookBot';
 
@@ -23,7 +24,12 @@ interface BookBotChatPanelProps {
   messages: BotChatMessage[];
   savedBookIds: Set<string>;
   loading?: boolean;
+  responding?: boolean;
   compact?: boolean;
+  geminiReady?: boolean;
+  geminiModel?: string;
+  geminiApiKey?: string;
+  onSetGeminiApiKey?: (key: string) => void;
   onSendMessage: (text: string) => void;
   onSaveBook: (book: Book) => void;
   onResetChat?: () => void;
@@ -47,7 +53,12 @@ export const BookBotChatPanel: React.FC<BookBotChatPanelProps> = ({
   messages,
   savedBookIds,
   loading = false,
+  responding = false,
   compact = false,
+  geminiReady = false,
+  geminiModel = 'gemini-2.5-flash',
+  geminiApiKey = '',
+  onSetGeminiApiKey,
   onSendMessage,
   onSaveBook,
   onResetChat,
@@ -56,19 +67,32 @@ export const BookBotChatPanel: React.FC<BookBotChatPanelProps> = ({
   const navigate = useNavigate();
   const { notify } = useToast();
   const [draft, setDraft] = useState('');
-  const [speakReplies, setSpeakReplies] = useState(false);
+  const [speakReplies, setSpeakReplies] = useState(true);
+  const [loudVoice, setLoudVoice] = useState(true);
+  const [showGeminiConfig, setShowGeminiConfig] = useState(false);
+  const [geminiKeyDraft, setGeminiKeyDraft] = useState(geminiApiKey);
+  const [voiceInputLang, setVoiceInputLang] = useState<VoiceRecognitionLang>('en-IN');
+  const [voiceOutputLang, setVoiceOutputLang] = useState<VoiceOutputLang>('bilingual');
   const endRef = useRef<HTMLDivElement | null>(null);
   const lastSpokenIdRef = useRef<string>('bot-welcome');
+
+  useEffect(() => {
+    setGeminiKeyDraft(geminiApiKey);
+  }, [geminiApiKey]);
 
   const {
     supported: voiceSupported,
     ttsSupported,
+    hasTeluguVoice,
     listening,
+    speaking,
     interimTranscript,
+    error: voiceError,
     toggleListening,
     speak,
     stopSpeaking,
   } = useVoiceCommands({
+    language: voiceInputLang,
     onCommand: (transcript, action) => {
       if (action.type === 'reset-bot') {
         onResetChat?.();
@@ -91,6 +115,12 @@ export const BookBotChatPanel: React.FC<BookBotChatPanelProps> = ({
   });
 
   useEffect(() => {
+    if (voiceError) {
+      notify(voiceError, 'warning');
+    }
+  }, [voiceError, notify]);
+
+  useEffect(() => {
     endRef.current?.scrollIntoView?.({ behavior: 'smooth' });
   }, [messages.length]);
 
@@ -99,13 +129,19 @@ export const BookBotChatPanel: React.FC<BookBotChatPanelProps> = ({
     const latest = messages[messages.length - 1];
     if (latest.sender === 'bot' && latest.id !== lastSpokenIdRef.current) {
       lastSpokenIdRef.current = latest.id;
-      speak(latest.text);
+      speak(
+        latest.spokenEn || latest.text,
+        voiceOutputLang,
+        latest.spokenTe || latest.teluguText,
+        latest.spokenTePhonetic,
+        { loud: loudVoice }
+      );
     }
-  }, [messages, speakReplies, speak]);
+  }, [messages, speakReplies, voiceOutputLang, loudVoice, speak]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!draft.trim() || loading) return;
+    if (!draft.trim() || loading || responding) return;
     onSendMessage(draft);
     setDraft('');
   };
@@ -119,6 +155,202 @@ export const BookBotChatPanel: React.FC<BookBotChatPanelProps> = ({
         minHeight: compact ? '380px' : '520px',
       }}
     >
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '8px',
+          flexWrap: 'wrap',
+          padding: compact ? '6px 0 8px' : '0 0 10px',
+          borderBottom: '1px solid var(--border)',
+          marginBottom: '6px',
+          fontSize: '12px',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+          <span style={{ fontWeight: 600, color: 'var(--text-muted)' }}>Mic:</span>
+          <button
+            type="button"
+            onClick={() => setVoiceInputLang('en-IN')}
+            style={{
+              padding: '3px 8px',
+              borderRadius: '999px',
+              border: '1px solid var(--border-strong)',
+              background: voiceInputLang === 'en-IN' ? 'var(--primary)' : 'var(--surface)',
+              color: voiceInputLang === 'en-IN' ? '#fff' : 'var(--text-muted)',
+              fontWeight: 600,
+              cursor: 'pointer',
+              fontSize: '11.5px',
+            }}
+          >
+            English (en-IN)
+          </button>
+          <button
+            type="button"
+            onClick={() => setVoiceInputLang('te-IN')}
+            style={{
+              padding: '3px 8px',
+              borderRadius: '999px',
+              border: '1px solid var(--border-strong)',
+              background: voiceInputLang === 'te-IN' ? 'var(--primary)' : 'var(--surface)',
+              color: voiceInputLang === 'te-IN' ? '#fff' : 'var(--text-muted)',
+              fontWeight: 600,
+              cursor: 'pointer',
+              fontSize: '11.5px',
+            }}
+          >
+            తెలుగు (te-IN)
+          </button>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+          <span style={{ fontWeight: 600, color: 'var(--text-muted)' }}>Voice Reply:</span>
+          <select
+            aria-label="Voice output language"
+            className="kairo-select"
+            style={{ width: 'auto', height: '28px', padding: '2px 8px', fontSize: '11.5px' }}
+            value={voiceOutputLang}
+            onChange={(e) => setVoiceOutputLang(e.target.value as VoiceOutputLang)}
+          >
+            <option value="bilingual">English + తెలుగు</option>
+            <option value="en-IN">English Only</option>
+            <option value="te-IN">తెలుగు (Telugu)</option>
+          </select>
+          {ttsSupported && (
+            <>
+              <button
+                type="button"
+                onClick={() => setLoudVoice((prev) => !prev)}
+                style={{
+                  padding: '2px 8px',
+                  borderRadius: '999px',
+                  border: '1px solid var(--border-strong)',
+                  background: loudVoice ? 'var(--primary)' : 'var(--surface-muted)',
+                  color: loudVoice ? '#fff' : 'var(--text-muted)',
+                  fontSize: '11px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+                title="Play voice chime and use clear loud articulation"
+              >
+                {loudVoice ? 'Loud Voice: ON' : 'Loud Voice: OFF'}
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  speak(
+                    'Kairo Gemini AI Book Bot audio is loud and clear.',
+                    voiceOutputLang,
+                    'కైరో జెమిని బుక్ బాట్ వాయిస్ స్పష్టంగా మరియు గట్టిగా ఉంది.',
+                    'Kairo Gemini Book Bot voice gattiga mariyu spashtanga undi.',
+                    { loud: loudVoice }
+                  )
+                }
+                style={{
+                  padding: '2px 8px',
+                  borderRadius: '999px',
+                  border: '1px solid var(--border-strong)',
+                  background: 'var(--surface-muted)',
+                  color: 'var(--text)',
+                  fontSize: '11px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+                title="Test speaker audio"
+              >
+                Test Sound
+              </button>
+            </>
+          )}
+          {onSetGeminiApiKey && (
+            <button
+              type="button"
+              onClick={() => setShowGeminiConfig((prev) => !prev)}
+              style={{
+                padding: '2px 8px',
+                borderRadius: '999px',
+                border: '1px solid var(--border-strong)',
+                background: geminiReady ? '#dcfce7' : 'var(--surface-muted)',
+                color: geminiReady ? '#166534' : 'var(--text-muted)',
+                fontSize: '11px',
+                fontWeight: 600,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+              }}
+              title={geminiReady ? `Gemini connected (${geminiModel})` : 'Connect Google Gemini API key'}
+            >
+              <KeyRound size={11} />
+              {geminiReady ? 'Gemini Live' : 'Connect Gemini'}
+            </button>
+          )}
+          {speaking && (
+            <Button size="sm" variant="ghost" onClick={stopSpeaking}>
+              Stop Audio
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {showGeminiConfig && onSetGeminiApiKey && (
+        <div
+          style={{
+            padding: '8px 10px',
+            borderRadius: '8px',
+            background: 'var(--surface-muted)',
+            border: '1px solid var(--border-strong)',
+            marginBottom: '6px',
+            display: 'flex',
+            gap: '6px',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            fontSize: '12px',
+          }}
+        >
+          <input
+            aria-label="Google Gemini API key"
+            type="password"
+            className="kairo-input"
+            style={{ flex: '1 1 180px', height: '30px', fontSize: '12px' }}
+            placeholder="Paste Gemini API key (or set GEMINI_API_KEY in .env)"
+            value={geminiKeyDraft}
+            onChange={(e) => setGeminiKeyDraft(e.target.value)}
+          />
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => {
+              onSetGeminiApiKey(geminiKeyDraft);
+              setShowGeminiConfig(false);
+              notify(
+                geminiKeyDraft.trim() ? 'Gemini API key saved for AI Book Bot.' : 'Cleared browser Gemini API key.',
+                'success'
+              );
+            }}
+          >
+            Save Key
+          </Button>
+        </div>
+      )}
+
+      {listening && (
+        <div
+          style={{
+            padding: '7px 10px',
+            borderRadius: '8px',
+            background: 'var(--primary-soft)',
+            color: 'var(--primary)',
+            fontSize: '12.5px',
+            fontWeight: 600,
+            marginBottom: '6px',
+          }}
+        >
+          {voiceInputLang === 'te-IN' ? 'తెలుగులో వింటున్నాను… ' : 'Listening clearly… '}
+          {interimTranscript ? `"${interimTranscript}"` : 'Speak your question now.'}
+        </div>
+      )}
       <div
         style={{
           flex: 1,
@@ -180,9 +412,89 @@ export const BookBotChatPanel: React.FC<BookBotChatPanelProps> = ({
                     border: isUser ? 'none' : '1px solid var(--border)',
                     fontSize: '13.5px',
                     lineHeight: 1.5,
+                    display: 'grid',
+                    gap: '6px',
                   }}
                 >
-                  {renderFormattedText(msg.text)}
+                  <div>
+                    {msg.provider === 'gemini' && (
+                      <div style={{ marginBottom: '4px' }}>
+                        <Badge tone="primary">
+                          <Sparkles size={10} /> Gemini AI{msg.model ? ` · ${msg.model}` : ''}
+                        </Badge>
+                      </div>
+                    )}
+                    {renderFormattedText(msg.text)}
+                  </div>
+                  {!isUser && msg.teluguText && (voiceOutputLang === 'te-IN' || voiceOutputLang === 'bilingual') && (
+                    <div
+                      style={{
+                        paddingTop: '6px',
+                        borderTop: '1px dashed var(--border-strong)',
+                        fontSize: '13px',
+                        color: 'var(--text-muted)',
+                      }}
+                    >
+                      <strong>తెలుగు:</strong> {renderFormattedText(msg.teluguText)}
+                    </div>
+                  )}
+                  {!isUser && ttsSupported && (
+                    <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', paddingTop: '2px' }}>
+                      <button
+                        type="button"
+                        onClick={() => speak(msg.spokenEn || msg.text, 'en-IN', undefined, undefined, { loud: loudVoice })}
+                        style={{
+                          border: '1px solid var(--border-strong)',
+                          background: 'var(--surface)',
+                          color: 'var(--text-muted)',
+                          borderRadius: '999px',
+                          padding: '2px 8px',
+                          fontSize: '11px',
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '4px',
+                        }}
+                      >
+                        <Volume2 size={11} /> Speak Loudly (EN)
+                      </button>
+                      {msg.teluguText && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            speak(
+                              msg.spokenEn || msg.text,
+                              'te-IN',
+                              msg.spokenTe || msg.teluguText,
+                              msg.spokenTePhonetic,
+                              { loud: loudVoice }
+                            )
+                          }
+                          title={
+                            hasTeluguVoice
+                              ? 'Speak response in Telugu (te-IN)'
+                              : 'No Telugu OS voice pack installed — using phonetic Telugu speech'
+                          }
+                          style={{
+                            border: '1px solid var(--border-strong)',
+                            background: 'var(--surface)',
+                            color: 'var(--primary)',
+                            borderRadius: '999px',
+                            padding: '2px 8px',
+                            fontSize: '11px',
+                            fontWeight: 600,
+                            cursor: 'pointer',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '4px',
+                          }}
+                        >
+                          <Volume2 size={11} /> తెలుగులో వినండి
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -353,6 +665,11 @@ export const BookBotChatPanel: React.FC<BookBotChatPanelProps> = ({
             </div>
           );
         })}
+        {responding && (
+          <div style={{ fontSize: '12.5px', color: 'var(--primary)', fontWeight: 600, paddingLeft: '36px' }}>
+            Gemini AI is thinking…
+          </div>
+        )}
         <div ref={endRef} />
       </div>
 
@@ -375,7 +692,7 @@ export const BookBotChatPanel: React.FC<BookBotChatPanelProps> = ({
                 ? interimTranscript || 'Listening to your question...'
                 : 'Describe your interests (e.g., ML, backend systems, GATE ECE)...'
           }
-          value={draft}
+          value={listening && interimTranscript ? interimTranscript : draft}
           disabled={loading}
           onChange={(e) => setDraft(e.target.value)}
         />
@@ -388,10 +705,10 @@ export const BookBotChatPanel: React.FC<BookBotChatPanelProps> = ({
               notify('Voice recognition requires Chrome or Edge.', 'warning');
               return;
             }
-            toggleListening();
+            toggleListening(voiceInputLang);
           }}
           aria-label={listening ? 'Stop voice input' : 'Ask by voice'}
-          title="Ask by voice"
+          title={`Ask by voice (${voiceInputLang})`}
         >
           {listening ? <MicOff size={15} /> : <Mic size={15} />}
         </Button>
@@ -410,7 +727,7 @@ export const BookBotChatPanel: React.FC<BookBotChatPanelProps> = ({
             {speakReplies ? <Volume2 size={15} /> : <VolumeX size={15} />}
           </Button>
         )}
-        <Button type="submit" disabled={loading || !draft.trim()} aria-label="Send interest message">
+        <Button type="submit" disabled={loading || responding || !draft.trim()} aria-label="Send interest message">
           <Send size={15} />
           {!compact && <span>Ask Bot</span>}
         </Button>

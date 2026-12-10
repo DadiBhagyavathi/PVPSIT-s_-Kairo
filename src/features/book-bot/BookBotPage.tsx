@@ -16,6 +16,11 @@ export const BookBotPage: React.FC = () => {
     loans,
     savedBookIds,
     loading,
+    responding,
+    geminiReady,
+    geminiModel,
+    geminiApiKey,
+    setGeminiApiKey,
     messages,
     selectedInterests,
     toggleInterest,
@@ -167,6 +172,11 @@ export const BookBotPage: React.FC = () => {
               messages={messages}
               savedBookIds={savedBookIds}
               loading={loading}
+              responding={responding}
+              geminiReady={geminiReady}
+              geminiModel={geminiModel}
+              geminiApiKey={geminiApiKey}
+              onSetGeminiApiKey={setGeminiApiKey}
               onSendMessage={sendMessage}
               onSaveBook={saveToReadingList}
               onResetChat={resetChat}
