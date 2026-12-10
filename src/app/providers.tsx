@@ -5,7 +5,7 @@ import { AuthProvider } from '@/features/authentication';
 
 export const AppProviders: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={import.meta.env.BASE_URL}>
       <AuthProvider>
         <ToastProvider>{children}</ToastProvider>
       </AuthProvider>

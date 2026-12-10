@@ -2,6 +2,7 @@ import React from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Image, MapPin } from 'lucide-react';
 import { Badge, Card } from '@/components/common';
+import { resolvePublicUrl } from '@/utils/url';
 import { Directions, LibraryMap } from '../components';
 import { useLibraryTwin } from '../hooks/useLibraryTwin';
 
@@ -35,7 +36,7 @@ export const LibraryTwinPage: React.FC = () => {
           </p>
         </div>
         <a
-          href="/library-blueprint.png"
+          href={resolvePublicUrl('/library-blueprint.png')}
           target="_blank"
           rel="noreferrer"
           className="kairo-btn kairo-btn-secondary kairo-btn-md"

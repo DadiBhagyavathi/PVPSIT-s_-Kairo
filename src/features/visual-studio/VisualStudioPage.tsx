@@ -24,6 +24,7 @@ import { Badge, Button, Card, useToast } from '@/components/common';
 import { apiGetJson, apiPost, isRemoteReady } from '@/services/dataStore';
 import { VisualBundle } from '@/types';
 import { extractPdfText } from '@/utils/pdf';
+import { resolvePublicUrl } from '@/utils/url';
 import { MindMapSvg } from './MindMapSvg';
 import { TreeDiagramSvg } from './TreeDiagramSvg';
 import { buildLocalVisualBundle } from './visualEngine';
@@ -65,9 +66,9 @@ Acronyms: DBMS (Database Management System), SQL (Structured Query Language), AC
 ];
 
 const SAMPLE_PDFS = [
-  { label: 'OS Kernel Lab Manual PDF', url: '/sample-files/os-kernel-lab-manual.pdf' },
-  { label: 'Distributed Consensus Thesis PDF', url: '/sample-files/distributed-consensus-thesis.pdf' },
-  { label: 'AI402 ML Exam PDF', url: '/sample-files/ai402-ml-exam-2025.pdf' },
+  { label: 'OS Kernel Lab Manual PDF', url: resolvePublicUrl('/sample-files/os-kernel-lab-manual.pdf') },
+  { label: 'Distributed Consensus Thesis PDF', url: resolvePublicUrl('/sample-files/distributed-consensus-thesis.pdf') },
+  { label: 'AI402 ML Exam PDF', url: resolvePublicUrl('/sample-files/ai402-ml-exam-2025.pdf') },
 ];
 
 interface NapkinStatusResponse {

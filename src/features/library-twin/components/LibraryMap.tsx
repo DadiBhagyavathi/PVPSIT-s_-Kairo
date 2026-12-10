@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Move, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react';
 import { Badge, Button } from '@/components/common';
+import { resolvePublicUrl } from '@/utils/url';
 import { FloorLayout, RouteResult } from '../types';
 import { Rack } from './Rack';
 
@@ -111,7 +112,7 @@ export const LibraryMap: React.FC<LibraryMapProps> = ({
           >
             {/* Actual Library Blueprint Image */}
             <image
-              href="/library-blueprint.png"
+              href={resolvePublicUrl('/library-blueprint.png')}
               x={0}
               y={0}
               width={layout.width}

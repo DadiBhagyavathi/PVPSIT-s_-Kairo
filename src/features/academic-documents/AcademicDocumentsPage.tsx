@@ -5,6 +5,7 @@ import { useAuth } from '@/features/authentication';
 import { kairoDataStore } from '@/services/dataStore';
 import { idbGetFile } from '@/services/local';
 import { AcademicDocument, DocumentKind } from '@/types';
+import { resolvePublicUrl } from '@/utils/url';
 
 export const AcademicDocumentsPage: React.FC = () => {
   const { user } = useAuth();
@@ -72,7 +73,7 @@ export const AcademicDocumentsPage: React.FC = () => {
         return;
       }
     }
-    setPreviewSrc(doc.fileUrl);
+    setPreviewSrc(resolvePublicUrl(doc.fileUrl));
     setPreviewIsBlob(false);
   };
 
@@ -81,7 +82,7 @@ export const AcademicDocumentsPage: React.FC = () => {
       notify('This document is restricted to Faculty and Staff accounts.', 'warning');
       return;
     }
-    let href = doc.fileUrl;
+    let href = resolvePublicUrl(doc.fileUrl);
     let revokeUrl = false;
     if (doc.fileBlobId) {
       const stored = await idbGetFile(doc.fileBlobId);
