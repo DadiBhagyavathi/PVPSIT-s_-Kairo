@@ -28,6 +28,7 @@ export const LibraryMap: React.FC<LibraryMapProps> = ({
 
   const polylinePoints = route ? route.points.map((p) => `${p.x},${p.y}`).join(' ') : '';
   const startPoint = route?.points[0];
+  const endPoint = route?.points[route.points.length - 1];
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if ((e.target as HTMLElement).closest('[data-rack-node]')) return;
@@ -45,7 +46,7 @@ export const LibraryMap: React.FC<LibraryMapProps> = ({
   return (
     <div style={{ display: 'grid', gap: '10px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-        <Badge tone="warning">Prototype map — not an architectural survey</Badge>
+        <Badge tone="warning">Interactive Blueprint Map — Click any rack for walking route</Badge>
         <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
           <Button
             size="sm"
@@ -86,7 +87,7 @@ export const LibraryMap: React.FC<LibraryMapProps> = ({
         onPointerUp={handlePointerUp}
         onPointerLeave={handlePointerUp}
         style={{
-          background: 'var(--surface-muted)',
+          background: '#0b132b',
           border: '1px solid var(--border)',
           borderRadius: '14px',
           padding: '10px',
@@ -104,95 +105,21 @@ export const LibraryMap: React.FC<LibraryMapProps> = ({
         >
           <svg
             viewBox={`0 0 ${layout.width} ${layout.height}`}
-            style={{ width: '100%', minWidth: '620px', height: 'auto', display: 'block' }}
+            style={{ width: '100%', maxHeight: '720px', height: 'auto', display: 'block', margin: '0 auto' }}
             role="img"
             aria-label={layout.floorName}
           >
-            <rect
-              x={12}
-              y={10}
-              width={layout.width - 24}
-              height={layout.height - 20}
-              rx={16}
-              fill="#ffffff"
-              stroke="#cbd5e1"
-              strokeWidth={2}
+            {/* Actual Library Blueprint Image */}
+            <image
+              href="/library-blueprint.png"
+              x={0}
+              y={0}
+              width={layout.width}
+              height={layout.height}
+              preserveAspectRatio="xMidYMid meet"
             />
 
-            {/* Aisles */}
-            {layout.aisles.map((aisle) => (
-              <line
-                key={aisle.id}
-                x1={aisle.x1}
-                y1={aisle.y1}
-                x2={aisle.x2}
-                y2={aisle.y2}
-                stroke="#e2e8f0"
-                strokeWidth={14}
-                strokeLinecap="round"
-              />
-            ))}
-
-            {/* Zones */}
-            {layout.zones.map((zone) => (
-              <g key={zone.id}>
-                <rect
-                  x={zone.x}
-                  y={zone.y}
-                  width={zone.width}
-                  height={zone.height}
-                  rx={12}
-                  fill={zone.color}
-                  stroke={zone.borderColor}
-                  strokeWidth={1.5}
-                />
-                <text
-                  x={zone.x + 12}
-                  y={zone.y + 20}
-                  fontSize={11.5}
-                  fontWeight={700}
-                  fill="#1e293b"
-                >
-                  {zone.name}
-                </text>
-              </g>
-            ))}
-
-            {/* Reading desks visual */}
-            {[75, 165, 255, 345, 435].map((rx, i) => (
-              <g key={rx}>
-                <rect x={rx} y={55} width={68} height={36} rx={7} fill="#ffffff" stroke="#93c5fd" strokeWidth={1.5} />
-                <text x={rx + 34} y={77} textAnchor="middle" fontSize={10} fontWeight={600} fill="#1d4ed8">
-                  DESK {i + 1}
-                </text>
-              </g>
-            ))}
-
-            {/* Landmarks */}
-            {layout.landmarks.map((lm) => (
-              <g key={lm.id}>
-                <rect
-                  x={lm.x - 74}
-                  y={lm.y - 14}
-                  width={148}
-                  height={26}
-                  rx={13}
-                  fill={lm.kind === 'entrance' ? '#0f1f44' : '#e2e8f0'}
-                />
-                <text
-                  x={lm.x}
-                  y={lm.y + 3}
-                  textAnchor="middle"
-                  fontSize={10.5}
-                  fontWeight={700}
-                  fill={lm.kind === 'entrance' ? '#ffffff' : '#0f172a'}
-                >
-                  {lm.label}
-                </text>
-              </g>
-            ))}
-
-            {/* Racks */}
+            {/* Interactive Rack Hotspots aligned to the blueprint */}
             {layout.racks.map((rack) => {
               const stats = rackStats.get(rack.id) ?? { totalCopies: 0, availableCopies: 0, bookCount: 0 };
               return (
@@ -208,27 +135,57 @@ export const LibraryMap: React.FC<LibraryMapProps> = ({
               );
             })}
 
-            {/* Shortest Route Polyline */}
+            {/* Shortest Walking Route Polyline */}
             {polylinePoints && (
               <g data-testid="twin-route-overlay">
+                {/* Soft dark halo for high contrast over blueprint */}
                 <polyline
                   points={polylinePoints}
                   fill="none"
-                  stroke="#f59e0b"
-                  strokeWidth={4}
-                  strokeDasharray="8 6"
+                  stroke="rgba(15, 23, 42, 0.78)"
+                  strokeWidth={16}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <polyline
+                  points={polylinePoints}
+                  fill="none"
+                  stroke="#fbbf24"
+                  strokeWidth={8}
+                  strokeDasharray="18 12"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
                 {startPoint && (
-                  <circle cx={startPoint.x} cy={startPoint.y} r={6} fill="#10b981" stroke="#ffffff" strokeWidth={2} />
+                  <g>
+                    <circle cx={startPoint.x} cy={startPoint.y} r={16} fill="#10b981" stroke="#ffffff" strokeWidth={4} />
+                    <text
+                      x={startPoint.x}
+                      y={startPoint.y + 34}
+                      textAnchor="middle"
+                      fontSize={16}
+                      fontWeight={800}
+                      fill="#ffffff"
+                      stroke="#0f172a"
+                      strokeWidth={4}
+                      paintOrder="stroke"
+                    >
+                      START
+                    </text>
+                  </g>
+                )}
+                {endPoint && (
+                  <g>
+                    <circle cx={endPoint.x} cy={endPoint.y} r={18} fill="#f59e0b" stroke="#ffffff" strokeWidth={4} />
+                    <circle cx={endPoint.x} cy={endPoint.y} r={7} fill="#ffffff" />
+                  </g>
                 )}
               </g>
             )}
           </svg>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11.5px', color: 'var(--text-subtle)', marginTop: '6px' }}>
-          <Move size={12} /> Drag background to pan · Click any rack to inspect shelves and walking route
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11.5px', color: '#cbd5e1', marginTop: '6px' }}>
+          <Move size={12} /> Drag background to pan · Click any rack on the blueprint to inspect shelves and walking route
         </div>
       </div>
     </div>

@@ -216,13 +216,20 @@ export const AcademicDocumentsPage: React.FC = () => {
           )
         }
       >
-        {previewDoc && (
-          <iframe
-            title={previewDoc.title}
-            src={previewSrc || previewDoc.fileUrl}
-            style={{ width: '100%', height: '420px', border: '1px solid var(--border)', borderRadius: '8px' }}
-          />
-        )}
+        {previewDoc &&
+          (/\.(png|jpe?g|webp|svg)(\?|$)/i.test(previewSrc || previewDoc.fileUrl) ? (
+            <img
+              src={previewSrc || previewDoc.fileUrl}
+              alt={previewDoc.title}
+              style={{ width: '100%', maxHeight: '460px', objectFit: 'contain', borderRadius: '8px', border: '1px solid var(--border)' }}
+            />
+          ) : (
+            <iframe
+              title={previewDoc.title}
+              src={previewSrc || previewDoc.fileUrl}
+              style={{ width: '100%', height: '420px', border: '1px solid var(--border)', borderRadius: '8px' }}
+            />
+          ))}
       </Modal>
     </div>
   );

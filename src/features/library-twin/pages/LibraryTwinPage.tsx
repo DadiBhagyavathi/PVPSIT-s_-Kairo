@@ -1,6 +1,6 @@
 import React from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { FileText, MapPin } from 'lucide-react';
+import { Image, MapPin } from 'lucide-react';
 import { Badge, Card } from '@/components/common';
 import { Directions, LibraryMap } from '../components';
 import { useLibraryTwin } from '../hooks/useLibraryTwin';
@@ -31,17 +31,17 @@ export const LibraryTwinPage: React.FC = () => {
         <div>
           <h1 className="kairo-page-title">Library Digital Twin</h1>
           <p className="kairo-page-subtitle">
-            Interactive floor map built from your blueprint with live shelf occupancy and turn-by-turn routing.
+            Interactive floor map built from your library blueprint with live shelf occupancy and turn-by-turn routing.
           </p>
         </div>
         <a
-          href="/sample-files/library-blueprint.pdf"
+          href="/library-blueprint.png"
           target="_blank"
           rel="noreferrer"
           className="kairo-btn kairo-btn-secondary kairo-btn-md"
         >
-          <FileText size={16} />
-          <span>View Blueprint PDF</span>
+          <Image size={16} />
+          <span>View Blueprint Image</span>
         </a>
       </div>
 
@@ -55,8 +55,8 @@ export const LibraryTwinPage: React.FC = () => {
               onChange={(e) => setStartWaypointId(e.target.value)}
             >
               <option value="WP-ENTRANCE">Main Entrance Gate</option>
-              <option value="WP-LOBBY">Help Desk / Circulation</option>
-              <option value="WP-DIGITAL">Digital Library & E-Print Zone</option>
+              <option value="WP-LOBBY">Main Service Counter &amp; Lobby</option>
+              <option value="WP-DIGITAL">Digital Library &amp; E-Print Zone</option>
             </select>
           </label>
 
