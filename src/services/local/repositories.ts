@@ -9,6 +9,7 @@ import {
   SEED_PRINT_JOBS,
   SEED_PRINT_PRICING,
   SEED_READING_LIST,
+  SEED_RESEARCH_WORKSPACE,
   SEED_STAFF,
   SEED_STUDY_SEATS,
 } from '@/data';
@@ -77,6 +78,8 @@ export const localDataStore: KairoDataStore = {
     saveStaff: (staff) => saveCollection('staff', staff),
     getReadingList: () => loadCollection('reading_list', SEED_READING_LIST),
     saveReadingList: (items) => saveCollection('reading_list', items),
+    getResearchWorkspace: () => loadCollection('research_workspace', SEED_RESEARCH_WORKSPACE),
+    saveResearchWorkspace: (items) => saveCollection('research_workspace', items),
   },
   async resetAll() {
     clearKairoStorage();

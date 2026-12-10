@@ -32,6 +32,32 @@ export async function inspectPdfBlob(blob: Blob): Promise<PdfInspectionResult> {
   return { pageCount };
 }
 
+export async function extractPdfText(blob: Blob, maxPages = 15): Promise<{ pageCount: number; text: string }> {
+  const buffer = await blob.arrayBuffer();
+  const loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(buffer) });
+  const pdf = await loadingTask.promise;
+  const pageCount = pdf.numPages;
+  const limit = Math.min(pageCount, maxPages);
+  const parts: string[] = [];
+
+  for (let p = 1; p <= limit; p++) {
+    const page = await pdf.getPage(p);
+    const content = await page.getTextContent();
+    const lines = content.items
+      .map((item) => ('str' in item ? String(item.str) : ''))
+      .filter(Boolean)
+      .join(' ');
+    if (lines.trim()) {
+      parts.push(lines.trim());
+    }
+  }
+
+  return {
+    pageCount,
+    text: parts.join('\n\n'),
+  };
+}
+
 export function parsePageRangeCount(rangeStr: string, totalPages: number): number {
   const trimmed = rangeStr.trim().toLowerCase();
   if (!trimmed || trimmed === 'all') return totalPages;

@@ -1,5 +1,5 @@
 import { KairoDataStore } from '@/services/repositories';
-import { PrintPricingConfig, PvpsitPortalData } from '@/types';
+import { NationalLibraryData, PrintPricingConfig, PvpsitPortalData } from '@/types';
 
 async function apiGet<T>(collection: string): Promise<T[]> {
   const res = await fetch(`/api/${collection}`);
@@ -18,6 +18,15 @@ async function apiPut<T>(collection: string, items: T[]): Promise<void> {
   if (!res.ok) {
     throw new Error(`PUT /api/${collection} failed (${res.status})`);
   }
+}
+
+export async function apiGetJson<TResponse>(path: string): Promise<TResponse> {
+  const res = await fetch(path);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error((data as { error?: string }).error || `GET ${path} failed (${res.status})`);
+  }
+  return data as TResponse;
 }
 
 export async function apiPost<TResponse>(path: string, body?: unknown): Promise<TResponse> {
@@ -68,6 +77,24 @@ export async function triggerPvpsitPortalSync(): Promise<PvpsitPortalData> {
   return (await res.json()) as PvpsitPortalData;
 }
 
+export async function fetchNationalLibrarySnapshot(): Promise<NationalLibraryData | null> {
+  try {
+    const res = await fetch('/api/portal/national-library');
+    if (!res.ok) return null;
+    return (await res.json()) as NationalLibraryData;
+  } catch {
+    return null;
+  }
+}
+
+export async function triggerNationalLibrarySync(): Promise<NationalLibraryData> {
+  const res = await fetch('/api/portal/national-library/sync', { method: 'POST' });
+  if (!res.ok) {
+    throw new Error(`National Library sync failed (${res.status})`);
+  }
+  return (await res.json()) as NationalLibraryData;
+}
+
 export const mongoDataStore: KairoDataStore = {
   catalog: {
     getBooks: () => apiGet('books'),
@@ -100,6 +127,8 @@ export const mongoDataStore: KairoDataStore = {
     saveStaff: (staff) => apiPut('staff', staff),
     getReadingList: () => apiGet('reading_list'),
     saveReadingList: (items) => apiPut('reading_list', items),
+    getResearchWorkspace: () => apiGet('research_workspace'),
+    saveResearchWorkspace: (items) => apiPut('research_workspace', items),
   },
   async resetAll() {
     const res = await fetch('/api/reset', { method: 'POST' });

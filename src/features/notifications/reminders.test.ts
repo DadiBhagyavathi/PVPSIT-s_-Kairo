@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { generateDueReminders } from './reminderEngine';
-import { Book, Loan } from '@/types';
+import { generateDueReminders, generateQuickReminderByIdentifier } from './reminderEngine';
+import { Book, BookCopy, Loan } from '@/types';
 
 describe('07:00 IST Loan Reminders', () => {
   const books: Book[] = [
@@ -41,5 +41,37 @@ describe('07:00 IST Loan Reminders', () => {
     // Running again on the same day creates zero duplicates
     const second = generateDueReminders(loans, books, first.nextNotifications, now);
     expect(second.createdCount).toBe(0);
+  });
+
+  it('creates quick due-book reminders by student registration number or loan ID', () => {
+    const copies: BookCopy[] = [
+      { id: 'C1', bookId: 'BK-1', barcode: 'PVP-CSE-1001', locationId: 'LOC-1', floor: 1, section: 'A', rack: 'RACK-A1', shelf: 'S1', status: 'loaned' },
+      { id: 'C2', bookId: 'BK-1', barcode: 'PVP-CSE-1002', locationId: 'LOC-1', floor: 1, section: 'A', rack: 'RACK-A1', shelf: 'S1', status: 'loaned' },
+    ];
+    const members = [{ id: 'U1', memberCode: '22501A0542' }];
+    const resByReg = generateQuickReminderByIdentifier({
+      identifier: '22501A0542',
+      loans,
+      books,
+      copies,
+      members,
+      existing: [],
+      now: new Date('2026-12-09T02:00:00Z'),
+    });
+    expect(resByReg.createdCount).toBe(2);
+    expect(resByReg.nextNotifications[0].message).toContain('Reg No: 22501A0542');
+    expect(resByReg.nextNotifications[0].message).toContain('Loan ID:');
+
+    const resByLoan = generateQuickReminderByIdentifier({
+      identifier: 'LN-OVER',
+      loans,
+      books,
+      copies,
+      members,
+      existing: [],
+      now: new Date('2026-12-09T02:00:00Z'),
+    });
+    expect(resByLoan.createdCount).toBe(1);
+    expect(resByLoan.nextNotifications[0].message).toContain('PVP-CSE-1002');
   });
 });

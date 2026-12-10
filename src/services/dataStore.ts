@@ -1,14 +1,17 @@
-import { SEED_PVPSIT_PORTAL_BASELINE } from '@/data';
+import { SEED_NATIONAL_LIBRARY_BASELINE, SEED_PVPSIT_PORTAL_BASELINE } from '@/data';
 import { localDataStore } from '@/services/local';
 import {
+  apiGetJson,
   apiPost,
   checkMongoHealth,
+  fetchNationalLibrarySnapshot as fetchRemoteNationalLibrary,
   fetchPvpsitPortalSnapshot as fetchRemotePortalSnapshot,
   mongoDataStore,
+  triggerNationalLibrarySync as triggerRemoteNationalLibrarySync,
   triggerPvpsitPortalSync as triggerRemotePortalSync,
 } from '@/services/remote';
 import { KairoDataStore } from '@/services/repositories';
-import { PvpsitPortalData } from '@/types';
+import { NationalLibraryData, PvpsitPortalData } from '@/types';
 
 export type ActiveDatabaseLabel = 'MongoDB Atlas' | 'Express API (JSON DB)' | 'Local Storage';
 
@@ -68,7 +71,22 @@ export async function triggerPvpsitPortalSync(): Promise<PvpsitPortalData> {
   throw new Error('Backend API is offline');
 }
 
-export { apiPost };
+export async function fetchNationalLibrarySnapshot(): Promise<NationalLibraryData> {
+  if (await isRemoteReady()) {
+    const snap = await fetchRemoteNationalLibrary();
+    if (snap) return snap;
+  }
+  return SEED_NATIONAL_LIBRARY_BASELINE;
+}
+
+export async function triggerNationalLibrarySync(): Promise<NationalLibraryData> {
+  if (await isRemoteReady()) {
+    return triggerRemoteNationalLibrarySync();
+  }
+  throw new Error('Backend API is offline');
+}
+
+export { apiGetJson, apiPost, localDataStore };
 
 export const kairoDataStore: KairoDataStore = {
   catalog: {
@@ -152,6 +170,15 @@ export const kairoDataStore: KairoDataStore = {
     saveReadingList: async (items) => {
       await localDataStore.operations.saveReadingList(items);
       if (await isRemoteReady()) await mongoDataStore.operations.saveReadingList(items);
+    },
+    getResearchWorkspace: () =>
+      withFallback(
+        () => mongoDataStore.operations.getResearchWorkspace(),
+        () => localDataStore.operations.getResearchWorkspace()
+      ),
+    saveResearchWorkspace: async (items) => {
+      await localDataStore.operations.saveResearchWorkspace(items);
+      if (await isRemoteReady()) await mongoDataStore.operations.saveResearchWorkspace(items);
     },
   },
   async resetAll() {

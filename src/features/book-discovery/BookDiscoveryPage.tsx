@@ -4,7 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Badge, Button, Card, Modal, useToast } from '@/components/common';
 import { useAuth } from '@/features/authentication';
 import { useDebounce } from '@/hooks';
-import { apiPost, isRemoteReady, kairoDataStore } from '@/services/dataStore';
+import { apiPost, isRemoteReady, kairoDataStore, localDataStore } from '@/services/dataStore';
 import { Book, BookCopy, Loan, NotificationItem, ReadingListItem } from '@/types';
 import { addDaysIso, todayIso } from '@/utils/date';
 
@@ -150,8 +150,8 @@ export const BookDiscoveryPage: React.FC = () => {
         const nextLoans = [res.loan, ...loans];
         setCopies(nextCopies);
         setLoans(nextLoans);
-        await kairoDataStore.catalog.saveCopies(nextCopies);
-        await kairoDataStore.catalog.saveLoans(nextLoans);
+        await localDataStore.catalog.saveCopies(nextCopies);
+        await localDataStore.catalog.saveLoans(nextLoans);
         notify(`Borrowed "${book.title}" — due ${res.loan.dueDate}`, 'success');
         return;
       }
@@ -207,7 +207,7 @@ export const BookDiscoveryPage: React.FC = () => {
         );
         const nextCopies = copies.map((c) => (c.id === copy.id ? res.copy : c));
         setCopies(nextCopies);
-        await kairoDataStore.catalog.saveCopies(nextCopies);
+        await localDataStore.catalog.saveCopies(nextCopies);
         notify(res.notification.message, 'success');
         return;
       }

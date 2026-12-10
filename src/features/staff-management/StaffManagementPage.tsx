@@ -35,7 +35,7 @@ import {
   importDocumentsCsv,
   importLoansCsv,
 } from '@/services/importers';
-import { apiPost, isRemoteReady, kairoDataStore, triggerPvpsitPortalSync } from '@/services/dataStore';
+import { apiGetJson, apiPost, isRemoteReady, kairoDataStore, localDataStore, triggerPvpsitPortalSync } from '@/services/dataStore';
 import { idbSaveFile } from '@/services/local';
 import {
   AcademicDocument,
@@ -51,6 +51,7 @@ import {
   PrintPricingConfig,
   PrintStatus,
   StaffMember,
+  User,
 } from '@/types';
 import { addDaysIso, todayIso } from '@/utils/date';
 
@@ -70,6 +71,7 @@ export const StaffManagementPage: React.FC = () => {
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [documents, setDocuments] = useState<AcademicDocument[]>([]);
   const [staff, setStaff] = useState<StaffMember[]>([]);
+  const [members, setMembers] = useState<Array<Pick<User, 'id' | 'name' | 'branch' | 'role' | 'memberCode'>>>(CAMPUS_MEMBERS);
 
   // Catalog Add/Edit
   const [newTitle, setNewTitle] = useState('');
@@ -130,6 +132,14 @@ export const StaffManagementPage: React.FC = () => {
       setStaff(st);
       const firstAvail = c.find((cp) => cp.status === 'available');
       if (firstAvail) setIssueCopyId(firstAvail.id);
+    });
+    isRemoteReady().then((ready) => {
+      if (!ready) return;
+      apiGetJson<User[]>('/api/users')
+        .then((users) => {
+          if (users.length > 0) setMembers(users);
+        })
+        .catch(() => {});
     });
   }, []);
 
@@ -284,7 +294,7 @@ export const StaffManagementPage: React.FC = () => {
       notify('Select an available copy to issue.', 'warning');
       return;
     }
-    const member = CAMPUS_MEMBERS.find((m) => m.id === issueUserId);
+    const member = members.find((m) => m.id === issueUserId);
     const userName = member?.name ?? issueUserId;
 
     if (await isRemoteReady()) {
@@ -299,8 +309,8 @@ export const StaffManagementPage: React.FC = () => {
         const nextCopies = copies.map((c) => (c.id === copy.id ? res.copy : c));
         setLoans(nextLoans);
         setCopies(nextCopies);
-        await kairoDataStore.catalog.saveLoans(nextLoans);
-        await kairoDataStore.catalog.saveCopies(nextCopies);
+        await localDataStore.catalog.saveLoans(nextLoans);
+        await localDataStore.catalog.saveCopies(nextCopies);
         const firstAvail = nextCopies.find((cp) => cp.status === 'available');
         setIssueCopyId(firstAvail?.id ?? '');
         notify(`Issued copy ${copy.barcode} (${res.loan.id}) to ${userName}.`, 'success');
@@ -342,8 +352,8 @@ export const StaffManagementPage: React.FC = () => {
           : copies;
         setLoans(nextLoans);
         setCopies(nextCopies);
-        await kairoDataStore.catalog.saveLoans(nextLoans);
-        await kairoDataStore.catalog.saveCopies(nextCopies);
+        await localDataStore.catalog.saveLoans(nextLoans);
+        await localDataStore.catalog.saveCopies(nextCopies);
         notify(`Returned loan ${loan.id}.`, 'success');
         return;
       } catch {
@@ -370,7 +380,7 @@ export const StaffManagementPage: React.FC = () => {
         const res = await apiPost<{ loan: Loan }>(`/api/loans/${loan.id}/renew`);
         const nextLoans = loans.map((l) => (l.id === loan.id ? res.loan : l));
         setLoans(nextLoans);
-        await kairoDataStore.catalog.saveLoans(nextLoans);
+        await localDataStore.catalog.saveLoans(nextLoans);
         notify(`Extended loan ${loan.id} due date to ${res.loan.dueDate}.`, 'info');
         return;
       } catch {
@@ -401,7 +411,7 @@ export const StaffManagementPage: React.FC = () => {
         });
         const next = jobs.map((j) => (j.id === verifyingJob.id ? res.job : j));
         setJobs(next);
-        await kairoDataStore.operations.savePrintJobs(next);
+        await localDataStore.operations.savePrintJobs(next);
         setVerifyingJob(null);
         setOtpInput('');
         setOtpError('');
@@ -432,7 +442,7 @@ export const StaffManagementPage: React.FC = () => {
         const res = await apiPost<{ job: PrintJob }>(`/api/print-jobs/${job.id}/status`, { status });
         const next = jobs.map((j) => (j.id === job.id ? res.job : j));
         setJobs(next);
-        await kairoDataStore.operations.savePrintJobs(next);
+        await localDataStore.operations.savePrintJobs(next);
         notify(`Job ${job.id} marked ${status}.`, 'info');
         return;
       } catch {
@@ -530,16 +540,22 @@ export const StaffManagementPage: React.FC = () => {
   };
 
   const updateBookingStatus = async (booking: Booking, status: BookingStatus) => {
+    let remoteUpdated = false;
     if (await isRemoteReady()) {
       try {
         await apiPost(`/api/bookings/${booking.id}/status`, { status });
+        remoteUpdated = true;
       } catch {
         // Fallback to array save below
       }
     }
     const next = bookings.map((x) => (x.id === booking.id ? { ...x, status } : x));
     setBookings(next);
-    await kairoDataStore.operations.saveBookings(next);
+    if (remoteUpdated) {
+      await localDataStore.operations.saveBookings(next);
+    } else {
+      await kairoDataStore.operations.saveBookings(next);
+    }
     notify(`Booking ${booking.id} marked ${status}.`, 'info');
   };
 
@@ -842,7 +858,7 @@ export const StaffManagementPage: React.FC = () => {
                 ))}
               </select>
               <select className="kairo-select" style={{ width: 'auto', minWidth: '210px' }} value={issueUserId} onChange={(e) => setIssueUserId(e.target.value)}>
-                {CAMPUS_MEMBERS.map((m) => (
+                {members.map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.name} ({m.id} · {m.role})
                   </option>

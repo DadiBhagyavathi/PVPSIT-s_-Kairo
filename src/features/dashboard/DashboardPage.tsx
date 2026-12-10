@@ -23,8 +23,11 @@ import {
   fetchPvpsitPortalSnapshot,
   isRemoteReady,
   kairoDataStore,
+  localDataStore,
   triggerPvpsitPortalSync,
 } from '@/services/dataStore';
+import { generateQuickReminderByIdentifier } from '@/features/notifications/reminderEngine';
+import { CAMPUS_MEMBERS } from '@/data';
 import {
   AcademicDocument,
   Book,
@@ -36,7 +39,7 @@ import {
   PvpsitPortalData,
   ReadingListItem,
 } from '@/types';
-import { addDaysIso, formatDate, formatDateTime, todayIso } from '@/utils/date';
+import { addDaysIso, formatDate, formatDateTime, formatIstClock, todayIso } from '@/utils/date';
 
 export const DashboardPage: React.FC = () => {
   const { user } = useAuth();
@@ -53,6 +56,12 @@ export const DashboardPage: React.FC = () => {
   const [documents, setDocuments] = useState<AcademicDocument[]>([]);
   const [portalData, setPortalData] = useState<PvpsitPortalData | null>(null);
   const [syncingPortal, setSyncingPortal] = useState(false);
+  const [istClock, setIstClock] = useState(() => formatIstClock());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setIstClock(formatIstClock()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     Promise.all([
@@ -97,6 +106,7 @@ export const DashboardPage: React.FC = () => {
   };
 
   const bookMap = useMemo(() => new Map(books.map((b) => [b.id, b])), [books]);
+  const copyMap = useMemo(() => new Map(copies.map((c) => [c.id, c])), [copies]);
 
   const activeLoans = useMemo(
     () =>
@@ -107,6 +117,42 @@ export const DashboardPage: React.FC = () => {
       }),
     [loans, user]
   );
+
+  const urgentDueLoans = useMemo(() => {
+    const soonCutoff = addDaysIso(3);
+    return activeLoans.filter((l) => l.status === 'overdue' || (l.dueDate && l.dueDate <= soonCutoff));
+  }, [activeLoans]);
+
+  const sendQuickSelfReminder = async (identifier: string) => {
+    try {
+      if (await isRemoteReady()) {
+        const res = await apiPost<{ createdCount: number; notifications: NotificationItem[] }>(
+          '/api/reminders/quick',
+          { identifier }
+        );
+        setNotifications(res.notifications);
+        await localDataStore.operations.saveNotifications(res.notifications);
+        notify(`Quick due reminder sent for ${identifier} (Reg: ${user?.memberCode ?? user?.id}).`, 'success');
+        return;
+      }
+    } catch {
+      // Fallback below
+    }
+
+    const { nextNotifications, createdCount } = generateQuickReminderByIdentifier({
+      identifier,
+      loans,
+      books,
+      copies,
+      members: CAMPUS_MEMBERS,
+      existing: notifications,
+    });
+    if (createdCount > 0) {
+      setNotifications(nextNotifications);
+      await kairoDataStore.operations.saveNotifications(nextNotifications);
+      notify(`Quick due reminder sent for ${identifier}.`, 'success');
+    }
+  };
 
   const awaitingOtpCount = jobs.filter((j) => j.status === 'awaiting-otp' && (user?.role === 'staff' || j.userId === user?.id)).length;
   const activeBookingCount = bookings.filter((b) => (b.status === 'confirmed' || b.status === 'checked-in') && (user?.role === 'staff' || b.userId === user?.id)).length;
@@ -125,8 +171,8 @@ export const DashboardPage: React.FC = () => {
           : copies;
         setLoans(nextLoans);
         setCopies(nextCopies);
-        await kairoDataStore.catalog.saveLoans(nextLoans);
-        await kairoDataStore.catalog.saveCopies(nextCopies);
+        await localDataStore.catalog.saveLoans(nextLoans);
+        await localDataStore.catalog.saveCopies(nextCopies);
         const book = bookMap.get(loan.bookId);
         notify(`Returned "${book?.title ?? loan.bookId}".`, 'success');
         return;
@@ -155,7 +201,7 @@ export const DashboardPage: React.FC = () => {
         const res = await apiPost<{ loan: Loan }>(`/api/loans/${loan.id}/renew`);
         const nextLoans = loans.map((l) => (l.id === loan.id ? res.loan : l));
         setLoans(nextLoans);
-        await kairoDataStore.catalog.saveLoans(nextLoans);
+        await localDataStore.catalog.saveLoans(nextLoans);
         notify(`Extended due date to ${formatDate(res.loan.dueDate)}.`, 'info');
         return;
       } catch {
@@ -240,6 +286,74 @@ export const DashboardPage: React.FC = () => {
           </Button>
         </div>
       </div>
+
+      {urgentDueLoans.length > 0 && (
+        <Card
+          title="Quick Due-Book Return Reminders"
+          subtitle={`Registered ID: ${user?.memberCode ?? user?.id} · Live IST: ${istClock.dateLabel}, ${istClock.timeLabel}`}
+          style={{ marginBottom: '20px', borderColor: 'var(--warning)' }}
+          action={
+            <Button
+              size="sm"
+              variant="primary"
+              onClick={() => sendQuickSelfReminder(user?.memberCode || user?.id || '')}
+            >
+              <Bell size={14} /> Send All Due Alerts
+            </Button>
+          }
+        >
+          <div style={{ display: 'grid', gap: '8px' }}>
+            {urgentDueLoans.map((loan) => {
+              const book = bookMap.get(loan.bookId);
+              const copy = copyMap.get(loan.bookCopyId);
+              const isOverdue = loan.status === 'overdue' || loan.dueDate < todayIso();
+              return (
+                <div
+                  key={loan.id}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '12px',
+                    flexWrap: 'wrap',
+                    padding: '10px 12px',
+                    borderRadius: '10px',
+                    background: isOverdue ? 'var(--danger-soft)' : 'var(--warning-soft)',
+                    border: '1px solid var(--border)',
+                  }}
+                >
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: '14px' }}>
+                      {book?.title ?? loan.bookId}
+                    </div>
+                    <div style={{ fontSize: '12.5px', color: 'var(--text-muted)' }}>
+                      Reg No: <strong>{user?.memberCode ?? loan.userId}</strong> · Loan ID:{' '}
+                      <strong>{loan.id}</strong> · Book ID:{' '}
+                      <strong>{copy?.barcode ?? loan.bookCopyId}</strong> · Due:{' '}
+                      <strong>{formatDate(loan.dueDate)}</strong>
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                    <Badge tone={isOverdue ? 'danger' : 'warning'}>
+                      {isOverdue ? 'Overdue' : 'Due Soon'}
+                    </Badge>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => sendQuickSelfReminder(loan.id)}
+                    >
+                      <Bell size={13} /> Remind Now
+                    </Button>
+                    <Button size="sm" variant="primary" onClick={() => handleRenewLoan(loan)}>
+                      <RotateCcw size={13} /> Renew +7d
+                    </Button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </Card>
+      )}
 
       <div className="kairo-grid kairo-grid-4" style={{ marginBottom: '20px' }}>
         <Card>

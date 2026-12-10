@@ -1,0 +1,1 @@
+export { ResearchPapersPage } from './ResearchPapersPage';

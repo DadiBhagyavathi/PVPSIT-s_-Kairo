@@ -227,4 +227,68 @@ describe('Kairo Express Backend API', () => {
     const rem2 = await fetch(`${baseUrl}/api/reminders/run`, { method: 'POST' });
     expect((await rem2.json()).createdCount).toBe(0);
   });
+
+  it('serves National Library portal, Research search, and Quick Reminder by Reg No', async () => {
+    const nliRes = await fetch(`${baseUrl}/api/portal/national-library`);
+    expect(nliRes.status).toBe(200);
+    const nli = await nliRes.json();
+    expect(nli.institution).toBe('National Library of India');
+    expect(nli.portalUrl).toContain('nationallibrary.gov.in');
+    expect(nli.eResources.length).toBeGreaterThan(0);
+
+    const researchRes = await fetch(`${baseUrl}/api/research/search?q=Raft`);
+    expect(researchRes.status).toBe(200);
+    const research = await researchRes.json();
+    expect(Array.isArray(research.works)).toBe(true);
+    expect(research.works.length).toBeGreaterThan(0);
+
+    const quickRes = await fetch(`${baseUrl}/api/reminders/quick`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ identifier: '22501A0542' }),
+    });
+    expect(quickRes.status).toBe(201);
+    const quick = await quickRes.json();
+    expect(quick.createdCount).toBeGreaterThan(0);
+    expect(quick.notifications[0].message).toContain('Reg No: 22501A0542');
+
+    const examsRes = await fetch(`${baseUrl}/api/exams/upcoming`);
+    expect(examsRes.status).toBe(200);
+    const examsData = await examsRes.json();
+    expect(examsData.portals.length).toBe(9);
+    expect(examsData.exams.some((e) => e.id === 'EXM-GATE-2027')).toBe(true);
+    expect(
+      examsData.bookGuide.some(
+        (b) => b.examTag === 'NPTEL_C language' && b.author.includes('Dennis Ritchie') && b.rackNo === 'Rack 5A'
+      )
+    ).toBe(true);
+
+    const alertRes = await fetch(`${baseUrl}/api/exams/alert`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId: 'USR-STU-01', memberCode: '22501A0542', examId: 'EXM-GATE-2027' }),
+    });
+    expect(alertRes.status).toBe(201);
+    const alertData = await alertRes.json();
+    expect(alertData.createdCount).toBe(1);
+    expect(alertData.notifications[0].category).toBe('exam-alert');
+
+    const visualRes = await fetch(`${baseUrl}/api/visuals/generate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: 'AI Pipeline',
+        text: 'Neural Networks: CNN, Transformer\nAccuracy: CNN: 91%, Transformer: 96%\nTerms: NLP (Natural Language Processing)',
+      }),
+    });
+    expect(visualRes.status).toBe(200);
+    const visualData = await visualRes.json();
+    expect(visualData.mindMap.branches.length).toBeGreaterThanOrEqual(2);
+    expect(visualData.barGraph.bars.length).toBeGreaterThanOrEqual(2);
+    expect(visualData.acronyms.some((a) => a.acronym === 'NLP')).toBe(true);
+
+    const napkinStatus = await fetch(`${baseUrl}/api/napkin/status`);
+    expect(napkinStatus.status).toBe(200);
+    expect((await napkinStatus.json()).endpoint).toBe('https://api.napkin.ai/v1/visual');
+  });
 });

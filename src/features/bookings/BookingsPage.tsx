@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { CalendarClock, CheckCircle2, Info, LogOut, Users, XCircle } from 'lucide-react';
 import { Badge, Button, Card, Table, TableColumn, useToast } from '@/components/common';
 import { useAuth } from '@/features/authentication';
-import { apiPost, isRemoteReady, kairoDataStore } from '@/services/dataStore';
+import { apiPost, isRemoteReady, kairoDataStore, localDataStore } from '@/services/dataStore';
 import { Booking, BookingStatus, NotificationItem, StudySeat } from '@/types';
 import { todayIso } from '@/utils/date';
 
@@ -90,7 +90,7 @@ export const BookingsPage: React.FC = () => {
         });
         const next = [res.booking, ...bookings];
         setBookings(next);
-        await kairoDataStore.operations.saveBookings(next);
+        await localDataStore.operations.saveBookings(next);
         notify(`Reserved ${seat.label} (${res.booking.id}).`, 'success');
         return;
       }
@@ -134,9 +134,11 @@ export const BookingsPage: React.FC = () => {
   };
 
   const handleStatusChange = async (bookingId: string, status: BookingStatus) => {
+    let remoteUpdated = false;
     try {
       if (await isRemoteReady()) {
         await apiPost<{ booking: Booking }>(`/api/bookings/${bookingId}/status`, { status });
+        remoteUpdated = true;
       }
     } catch {
       // Fallback to collection update
@@ -145,7 +147,11 @@ export const BookingsPage: React.FC = () => {
       b.id === bookingId ? { ...b, status } : b
     );
     setBookings(next);
-    await kairoDataStore.operations.saveBookings(next);
+    if (remoteUpdated) {
+      await localDataStore.operations.saveBookings(next);
+    } else {
+      await kairoDataStore.operations.saveBookings(next);
+    }
     notify(`Booking ${bookingId} marked ${status}.`, 'info');
   };
 

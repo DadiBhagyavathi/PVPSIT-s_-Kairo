@@ -2,16 +2,20 @@ import React from 'react';
 import { NavLink } from 'react-router-dom';
 import {
   Bell,
+  BellRing,
   BookOpen,
   Bot,
   CalendarClock,
   Compass,
   FileCheck2,
+  FlaskConical,
   Globe,
   GraduationCap,
+  Landmark,
   LayoutDashboard,
   Library,
   MapPin,
+  Network,
   Printer,
   Sparkles,
   Users,
@@ -40,6 +44,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ unreadCount }) => {
       items: [
         { to: '/dashboard', label: 'Dashboard', icon: <LayoutDashboard size={17} /> },
         { to: '/pvpsit-portal', label: 'PVPSIT Portal', icon: <Globe size={17} /> },
+        { to: '/national-library', label: 'National Library', icon: <Landmark size={17} /> },
         { to: '/notifications', label: 'Notifications', icon: <Bell size={17} />, badge: unreadCount },
       ],
     },
@@ -55,6 +60,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ unreadCount }) => {
     {
       title: 'Academic & Digital',
       items: [
+        { to: '/visual-studio', label: 'PDF & Visual Studio', icon: <Network size={17} /> },
+        { to: '/research-papers', label: 'Research & Journals', icon: <FlaskConical size={17} /> },
+        { to: '/exam-alerts', label: 'Exam Alerts (Live)', icon: <BellRing size={17} /> },
         { to: '/exam-hub', label: 'Exam Hub', icon: <GraduationCap size={17} /> },
         { to: '/digital-library', label: 'Digital Library', icon: <Library size={17} /> },
         { to: '/academic-documents', label: 'Academic Repo', icon: <FileCheck2 size={17} /> },

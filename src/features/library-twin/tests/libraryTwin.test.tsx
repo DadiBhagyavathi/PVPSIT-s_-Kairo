@@ -17,6 +17,12 @@ describe('Library Twin service & map', () => {
     expect(computeRouteToRack('RACK-UNKNOWN')).toBeNull();
   });
 
+  it('routes to RACK-5A for NPTEL C Language books', () => {
+    const route = computeRouteToRack('RACK-5A', 'WP-ENTRANCE', 'S1');
+    expect(route).not.toBeNull();
+    expect(route?.targetRack.label).toBe('Rack 5A');
+  });
+
   it('renders floor racks and emits selection on rack click', () => {
     const stats = new Map<string, { totalCopies: number; availableCopies: number; bookCount: number }>();
     floorLayout.racks.forEach((r) => stats.set(r.id, { totalCopies: 3, availableCopies: 2, bookCount: 2 }));

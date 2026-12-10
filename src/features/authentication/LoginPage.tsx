@@ -16,7 +16,7 @@ const loginSchema = z.object({
 type LoginFormValues = z.infer<typeof loginSchema>;
 
 export const LoginPage: React.FC = () => {
-  const loginWithCredentials = useAuthStore((s) => s.loginWithCredentials);
+  const loginRemote = useAuthStore((s) => s.loginRemote);
   const navigate = useNavigate();
   const [authError, setAuthError] = useState('');
 
@@ -33,8 +33,9 @@ export const LoginPage: React.FC = () => {
     },
   });
 
-  const onSubmit = (values: LoginFormValues) => {
-    const result = loginWithCredentials(values.email, values.password);
+  const onSubmit = async (values: LoginFormValues) => {
+    setAuthError('');
+    const result = await loginRemote(values.email, values.password);
     if (result.ok) {
       navigate('/dashboard', { replace: true });
     } else {
@@ -42,12 +43,15 @@ export const LoginPage: React.FC = () => {
     }
   };
 
-  const fillAndSignIn = (email: string, password: string) => {
+  const fillAndSignIn = async (email: string, password: string) => {
+    setAuthError('');
     setValue('email', email);
     setValue('password', password);
-    const result = loginWithCredentials(email, password);
+    const result = await loginRemote(email, password);
     if (result.ok) {
       navigate('/dashboard', { replace: true });
+    } else {
+      setAuthError(result.error ?? 'Sign-in failed');
     }
   };
 

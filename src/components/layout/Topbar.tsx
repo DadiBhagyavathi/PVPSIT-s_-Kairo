@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Bell, Database, LogOut, Mic, MicOff, Moon, Search, Sun } from 'lucide-react';
+import { Bell, Clock, Database, LogOut, Mic, MicOff, Moon, Search, Sun } from 'lucide-react';
 import { Badge, Button, useToast } from '@/components/common';
 import { useAuth } from '@/features/authentication';
 import { useVoiceCommands } from '@/features/voice';
 import { ActiveDatabaseLabel, getActiveDatabaseLabel } from '@/services/dataStore';
 import { useThemeStore } from '@/stores/themeStore';
 import { UserRole } from '@/types';
+import { formatIstClock } from '@/utils/date';
 
 interface TopbarProps {
   unreadCount: number;
@@ -19,6 +20,14 @@ export const Topbar: React.FC<TopbarProps> = ({ unreadCount }) => {
   const { notify } = useToast();
   const [quickQuery, setQuickQuery] = useState('');
   const [dbLabel, setDbLabel] = useState<ActiveDatabaseLabel>('Local Storage');
+  const [istClock, setIstClock] = useState(() => formatIstClock());
+
+  useEffect(() => {
+    const clockTimer = window.setInterval(() => {
+      setIstClock(formatIstClock());
+    }, 1000);
+    return () => window.clearInterval(clockTimer);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -138,6 +147,10 @@ export const Topbar: React.FC<TopbarProps> = ({ unreadCount }) => {
       </form>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+        <Badge tone="info" title="Live Indian Standard Time (Asia/Kolkata)">
+          <Clock size={12} /> {istClock.dateLabel} · {istClock.timeLabel}
+        </Badge>
+
         <Badge tone={dbLabel === 'Local Storage' ? 'neutral' : 'success'} title="Active storage backend">
           <Database size={12} /> {dbLabel}
         </Badge>

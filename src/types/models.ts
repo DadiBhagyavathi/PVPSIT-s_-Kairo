@@ -79,7 +79,8 @@ export type NotificationCategory =
   | 'announcement'
   | 'eprint'
   | 'booking'
-  | 'availability';
+  | 'availability'
+  | 'exam-alert';
 
 export interface NotificationItem {
   id: string;
@@ -242,4 +243,142 @@ export interface PvpsitPortalData {
   source?: 'live-portal' | 'baseline-cache';
   staff: StaffMember[];
   syncedAt: string;
+}
+
+export interface NationalLibraryResourceLink {
+  title: string;
+  url: string;
+  category: string;
+}
+
+export interface NationalLibraryNotice {
+  title: string;
+  url: string;
+}
+
+export interface NationalLibraryData {
+  id: string;
+  institution: string;
+  ministry: string;
+  portalUrl: string;
+  opacUrl: string;
+  remoteAccessUrl: string;
+  indianCultureUrl: string;
+  location: string;
+  about: string[];
+  timings: PvpsitHoldingMetric[];
+  collections: string[];
+  eResources: NationalLibraryResourceLink[];
+  notices: NationalLibraryNotice[];
+  syncedAt: string;
+}
+
+export interface ResearchPaper {
+  id: string;
+  title: string;
+  authors: string[];
+  publicationYear: number;
+  journal: string;
+  type: string;
+  citedByCount: number;
+  isOpenAccess: boolean;
+  oaUrl: string;
+  doi: string;
+  abstractSnippet: string;
+  concepts: string[];
+  sourceApi: string;
+}
+
+export interface ResearchWorkspaceItem {
+  id: string;
+  userId: string;
+  paper: ResearchPaper;
+  note: string;
+  savedAt: string;
+}
+
+export interface ExamPortalStatus {
+  id: string;
+  name: string;
+  shortName: string;
+  category: string;
+  url: string;
+  description: string;
+  reachable: boolean;
+  httpStatus: number;
+  pageTitle: string;
+  headlines: string[];
+  error?: string;
+  checkedAt: string;
+}
+
+export interface ExamBookRecommendation {
+  examTag: string;
+  bookTitle: string;
+  author: string;
+  rackNo: string;
+  rackId: string;
+  shelf: string;
+  zone: string;
+}
+
+export interface UpcomingExamItem {
+  id: string;
+  title: string;
+  authority: string;
+  category: string;
+  examDate: string;
+  dateWindow: string;
+  registrationStatus: string;
+  portalId: string;
+  portalUrl: string;
+  summary: string;
+  recommendedBooks?: ExamBookRecommendation[];
+}
+
+export interface ExamAlertsSnapshot {
+  id: string;
+  portals: ExamPortalStatus[];
+  exams: UpcomingExamItem[];
+  bookGuide?: ExamBookRecommendation[];
+  syncedAt: string;
+}
+
+export interface VisualBranchNode {
+  id: string;
+  label: string;
+  children: string[];
+}
+
+export interface VisualBarItem {
+  label: string;
+  value: number;
+  unit: string;
+}
+
+export interface AcronymItem {
+  acronym: string;
+  expansion: string;
+  kind: string;
+  letters: Array<{ letter: string; term: string }>;
+}
+
+export interface VisualBundle {
+  title: string;
+  wordCount: number;
+  mindMap: {
+    root: string;
+    branches: VisualBranchNode[];
+  };
+  treeDiagram: {
+    root: string;
+    branches: VisualBranchNode[];
+  };
+  barGraph: {
+    mode: 'extracted-metrics' | 'concept-frequency';
+    metricLabel: string;
+    bars: VisualBarItem[];
+  };
+  acronyms: AcronymItem[];
+  generatedAt: string;
 }

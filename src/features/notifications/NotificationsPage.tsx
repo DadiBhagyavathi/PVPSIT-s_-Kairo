@@ -2,14 +2,17 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Bell, BellRing, CheckCheck, Info, Search, Trash2 } from 'lucide-react';
 import { Badge, Button, Card, useToast } from '@/components/common';
-import { apiPost, isRemoteReady, kairoDataStore } from '@/services/dataStore';
+import { CAMPUS_MEMBERS } from '@/data';
+import { useAuth } from '@/features/authentication';
+import { apiPost, isRemoteReady, kairoDataStore, localDataStore } from '@/services/dataStore';
 import { NotificationCategory, NotificationItem } from '@/types';
-import { formatDateTime } from '@/utils/date';
-import { generateDueReminders } from './reminderEngine';
+import { formatDateTime, formatIstClock } from '@/utils/date';
+import { generateDueReminders, generateQuickReminderByIdentifier } from './reminderEngine';
 
 const ALL_CATEGORIES: NotificationCategory[] = [
   'due',
   'overdue',
+  'exam-alert',
   'question-paper',
   'document',
   'announcement',
@@ -19,11 +22,20 @@ const ALL_CATEGORIES: NotificationCategory[] = [
 ];
 
 export const NotificationsPage: React.FC = () => {
+  const { user } = useAuth();
   const navigate = useNavigate();
   const { notify } = useToast();
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [filter, setFilter] = useState<'all' | 'unread' | NotificationCategory>('all');
   const [query, setQuery] = useState('');
+  const [quickId, setQuickId] = useState(user?.memberCode ?? '22501A0542');
+  const [sendingQuick, setSendingQuick] = useState(false);
+  const [istClock, setIstClock] = useState(() => formatIstClock());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setIstClock(formatIstClock()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     kairoDataStore.operations.getNotifications().then(setItems);
@@ -68,7 +80,7 @@ export const NotificationsPage: React.FC = () => {
       try {
         const res = await apiPost<{ createdCount: number; notifications: NotificationItem[] }>('/api/reminders/run');
         setItems(res.notifications);
-        await kairoDataStore.operations.saveNotifications(res.notifications);
+        await localDataStore.operations.saveNotifications(res.notifications);
         if (res.createdCount > 0) {
           notify(`Generated ${res.createdCount} new due/overdue reminder(s) (IST).`, 'success');
         } else {
@@ -80,12 +92,16 @@ export const NotificationsPage: React.FC = () => {
       }
     }
 
-    const [loans, books, latest] = await Promise.all([
+    const [loans, books, copies, latest] = await Promise.all([
       kairoDataStore.catalog.getLoans(),
       kairoDataStore.catalog.getBooks(),
+      kairoDataStore.catalog.getCopies(),
       kairoDataStore.operations.getNotifications(),
     ]);
-    const { nextNotifications, createdCount } = generateDueReminders(loans, books, latest);
+    const { nextNotifications, createdCount } = generateDueReminders(loans, books, latest, new Date(), {
+      copies,
+      members: CAMPUS_MEMBERS,
+    });
     setItems(nextNotifications);
     await kairoDataStore.operations.saveNotifications(nextNotifications);
     if (createdCount > 0) {
@@ -93,6 +109,58 @@ export const NotificationsPage: React.FC = () => {
     } else {
       notify('No new reminders — duplicates and returned loans were skipped.', 'info');
     }
+  };
+
+  const sendQuickReminder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const id = quickId.trim();
+    if (!id) {
+      notify('Enter a Student Registration No, Loan ID, or Book Copy ID.', 'warning');
+      return;
+    }
+    setSendingQuick(true);
+    try {
+      if (await isRemoteReady()) {
+        const res = await apiPost<{ createdCount: number; notifications: NotificationItem[] }>(
+          '/api/reminders/quick',
+          { identifier: id }
+        );
+        setItems(res.notifications);
+        await localDataStore.operations.saveNotifications(res.notifications);
+        notify(`Sent ${res.createdCount} quick due-book reminder(s) for "${id}".`, 'success');
+        return;
+      }
+    } catch (err) {
+      if (err instanceof Error && /No active or overdue/i.test(err.message)) {
+        notify(err.message, 'warning');
+        setSendingQuick(false);
+        return;
+      }
+    } finally {
+      setSendingQuick(false);
+    }
+
+    const [loans, books, copies, latest] = await Promise.all([
+      kairoDataStore.catalog.getLoans(),
+      kairoDataStore.catalog.getBooks(),
+      kairoDataStore.catalog.getCopies(),
+      kairoDataStore.operations.getNotifications(),
+    ]);
+    const { nextNotifications, createdCount } = generateQuickReminderByIdentifier({
+      identifier: id,
+      loans,
+      books,
+      copies,
+      members: CAMPUS_MEMBERS,
+      existing: latest,
+    });
+    if (createdCount === 0) {
+      notify(`No active or overdue loans found for "${id}".`, 'warning');
+      return;
+    }
+    setItems(nextNotifications);
+    await kairoDataStore.operations.saveNotifications(nextNotifications);
+    notify(`Sent ${createdCount} quick due-book reminder(s) for "${id}".`, 'success');
   };
 
   return (
@@ -132,9 +200,29 @@ export const NotificationsPage: React.FC = () => {
       >
         <Info size={15} />
         <span>
-          Due-today &amp; overdue reminders run at 07:00 AM Asia/Kolkata while the app is open in your browser (or on-demand via &quot;Run reminders now&quot;).
+          Current IST: <strong>{istClock.dateLabel} · {istClock.timeLabel}</strong> — Due-today &amp; overdue reminders run at 07:00 AM Asia/Kolkata while the app is open in your browser (or on-demand via &quot;Run reminders now&quot;).
         </span>
       </div>
+
+      <Card
+        title="Quick Due-Book Reminder by Reg No / Loan ID / Book ID"
+        subtitle="Enter a student's registration number (e.g. 22501A0542), Loan ID (LN-2001), or Book Copy Barcode (PVP-CSE-1001) to send an immediate return alert"
+        style={{ marginBottom: '16px' }}
+      >
+        <form onSubmit={sendQuickReminder} style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+          <input
+            className="kairo-input"
+            style={{ flex: '1 1 260px' }}
+            placeholder="Reg No (22501A0542), Loan ID (LN-2001), or Copy Barcode (PVP-CSE-1001)"
+            value={quickId}
+            onChange={(e) => setQuickId(e.target.value)}
+          />
+          <Button type="submit" variant="primary" disabled={sendingQuick}>
+            <BellRing size={15} />
+            <span>{sendingQuick ? 'Sending…' : 'Send Quick Due Reminder'}</span>
+          </Button>
+        </form>
+      </Card>
 
       <Card style={{ marginBottom: '16px' }}>
         <div style={{ display: 'grid', gap: '12px' }}>

@@ -20,9 +20,11 @@ import {
   PrintPricingConfig,
   PvpsitPortalData,
   ReadingListItem,
+  ResearchWorkspaceItem,
   StaffMember,
   StudySeat,
   User,
+  NationalLibraryData,
 } from '@/types';
 
 export interface DemoAccountCredential {
@@ -436,5 +438,51 @@ export const SEED_PVPSIT_PORTAL_BASELINE: PvpsitPortalData = {
     },
   ],
   staff: SEED_STAFF,
+  syncedAt: new Date().toISOString(),
+};
+
+export const SEED_RESEARCH_WORKSPACE: ResearchWorkspaceItem[] = [];
+
+export const SEED_NATIONAL_LIBRARY_BASELINE: NationalLibraryData = {
+  id: 'national-library-of-india',
+  institution: 'National Library of India',
+  ministry: 'Ministry of Culture, Government of India',
+  portalUrl: 'https://nationallibrary.gov.in/',
+  opacUrl: 'https://nationallibraryopac.nvli.in',
+  remoteAccessUrl: 'https://nationallibrary.knimbus.com/',
+  indianCultureUrl: 'https://indianculture.gov.in/MoCorganization/national-library',
+  location: 'Belvedere Estate, Alipore, Kolkata, West Bengal – 700027',
+  about: [
+    'The National Library of India, Belvedere, Kolkata is the largest library in the country and serves as a permanent repository of all printed material produced in India under the Delivery of Books and Newspapers (Public Libraries) Act, 1954.',
+    'Researchers, faculty, and students can search the NVLI National Library OPAC, access digitized rare manuscripts via Indian Culture, and explore subscribed online & foreign journals through Remote Access (Knimbus).',
+  ],
+  timings: [
+    { label: 'Bhasha Bhavan & General Reading Rooms (Mon–Fri)', value: '08:00 AM – 08:00 PM' },
+    { label: 'Reading Rooms (Sat, Sun & Holidays)', value: '09:30 AM – 06:00 PM' },
+    { label: 'Specialized Divisions (Rare Books, Maps, Sci & Tech)', value: '10:00 AM – 05:00 PM (Mon–Fri)' },
+    { label: 'Closed Holidays', value: '26 Jan, 15 Aug, 2 Oct' },
+  ],
+  collections: [
+    'English & Foreign Languages Division',
+    'Indian Vernacular Languages (18+ Scheduled Languages)',
+    'Science & Technology Division',
+    'Rare Books & Manuscripts',
+    'Asutosh Collection',
+    'Maps & Foreign Official Documents',
+  ],
+  eResources: [
+    { title: 'Library Catalogue (NVLI OPAC)', url: 'https://nationallibraryopac.nvli.in', category: 'OPAC' },
+    { title: 'Remote Access E-Resources (Knimbus)', url: 'https://nationallibrary.knimbus.com/', category: 'Remote Access' },
+    { title: 'Digitized Books', url: 'https://nationallibrary.gov.in/home/digital_books', category: 'Digital Portal' },
+    { title: 'Digitized Documents of National Library', url: 'https://indianculture.gov.in/MoCorganization/national-library', category: 'Digital Portal' },
+    { title: 'Open Educational Resources', url: 'https://nationallibrary.gov.in/home/open_educational_resources', category: 'Digital Portal' },
+    { title: 'Online Journals List', url: 'https://nationallibrary.gov.in/files/contents/online_journals_2022.pdf', category: 'Official PDF' },
+  ],
+  notices: [
+    {
+      title: 'Request for submitting proposals for Renewal of e-Journals and e-Database',
+      url: 'https://nationallibrary.gov.in/',
+    },
+  ],
   syncedAt: new Date().toISOString(),
 };

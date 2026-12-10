@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, CreditCard, FileText, Info, Printer, Receipt, Upload, XCircle } from 'lucide-react';
 import { Badge, Button, Card, Modal, Table, TableColumn, useToast } from '@/components/common';
 import { useAuth } from '@/features/authentication';
-import { apiPost, isRemoteReady, kairoDataStore } from '@/services/dataStore';
+import { apiPost, isRemoteReady, kairoDataStore, localDataStore } from '@/services/dataStore';
 import { idbSaveFile } from '@/services/local';
 import { NotificationItem, PrintJob, PrintPricingConfig, PrintStatus } from '@/types';
 import { formatDateTime } from '@/utils/date';
@@ -145,7 +145,7 @@ export const EPrintPage: React.FC = () => {
         });
         const next = [res.job, ...jobs];
         setJobs(next);
-        await kairoDataStore.operations.savePrintJobs(next);
+        await localDataStore.operations.savePrintJobs(next);
         setPayingJob(res.job);
         return;
       } catch {
@@ -186,7 +186,7 @@ export const EPrintPage: React.FC = () => {
         );
         const next = jobs.map((j) => (j.id === job.id ? res.job : j));
         setJobs(next);
-        await kairoDataStore.operations.savePrintJobs(next);
+        await localDataStore.operations.savePrintJobs(next);
         setPayingJob(null);
         setReceiptJob(res.job);
         notify(`Simulated payment confirmed. Your release OTP is ${res.job.otp}.`, 'success');
@@ -236,7 +236,7 @@ export const EPrintPage: React.FC = () => {
         });
         const next = jobs.map((j) => (j.id === job.id ? res.job : j));
         setJobs(next);
-        await kairoDataStore.operations.savePrintJobs(next);
+        await localDataStore.operations.savePrintJobs(next);
         notify(`Cancelled job ${job.id}.`, 'info');
         return;
       } catch {

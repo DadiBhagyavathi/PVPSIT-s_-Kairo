@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MongoClient } from 'mongodb';
+import { buildBaselineExamAlertsSnapshot, syncOfficialExamPortals } from './examAlerts.mjs';
+import { BASELINE_NATIONAL_LIBRARY_DATA, fetchNationalLibraryData } from './nationalLibrary.mjs';
 import { BASELINE_PVPSIT_PORTAL_DATA, fetchPvpsitPortalData } from './pvpsitPortal.mjs';
 import { buildSeedCollections } from './seed.mjs';
 
@@ -134,8 +136,30 @@ function isRealMongoUri(uri) {
   return Boolean(uri && !uri.includes('<username>') && !uri.includes('<password>') && !uri.includes('<cluster>'));
 }
 
+export function isConnectionError(err) {
+  const msg = err instanceof Error ? err.message : String(err ?? '');
+  const name = err instanceof Error ? err.name : '';
+  return (
+    /ECONNRESET|ETIMEDOUT|ECONNREFUSED|ENOTFOUND|EPIPE|connection .* closed|Topology is closed|Client must be connected|server selection/i.test(
+      msg
+    ) || /MongoNetwork|MongoServerSelection|MongoNotConnected|MongoTopologyClosed/i.test(name)
+  );
+}
+
 export function getBackendType() {
   return backendType;
+}
+
+export async function resetDatabaseConnection() {
+  if (client) {
+    try {
+      await client.close();
+    } catch {
+      // Ignore close errors on already-broken sockets
+    }
+    client = null;
+  }
+  db = null;
 }
 
 export async function connectToDatabase() {
@@ -146,18 +170,24 @@ export async function connectToDatabase() {
 
   if (isRealMongoUri(uri)) {
     try {
-      client = new MongoClient(uri, { serverSelectionTimeoutMS: 6000 });
+      client = new MongoClient(uri, {
+        serverSelectionTimeoutMS: 5000,
+        connectTimeoutMS: 5000,
+        socketTimeoutMS: 15000,
+        maxPoolSize: 5,
+      });
       await client.connect();
       db = client.db(dbName);
       await db.command({ ping: 1 });
       backendType = 'mongodb-atlas';
       await seedIfEmpty(db);
       await ensurePortalSnapshot(db);
+      await ensureNationalLibrarySnapshot(db);
+      await ensureExamAlertsSnapshot(db);
       return db;
     } catch (err) {
       console.warn('MongoDB Atlas unavailable, falling back to local JSON DB:', err instanceof Error ? err.message : err);
-      client = null;
-      db = null;
+      await resetDatabaseConnection();
     }
   }
 
@@ -166,7 +196,24 @@ export async function connectToDatabase() {
   backendType = 'local-json-db';
   await seedIfEmpty(db);
   await ensurePortalSnapshot(db);
+  await ensureNationalLibrarySnapshot(db);
+  await ensureExamAlertsSnapshot(db);
   return db;
+}
+
+export async function withDatabase(operation) {
+  const database = await connectToDatabase();
+  try {
+    return await operation(database);
+  } catch (err) {
+    if (backendType === 'mongodb-atlas' && isConnectionError(err)) {
+      console.warn('MongoDB Atlas socket dropped, reconnecting:', err instanceof Error ? err.message : err);
+      await resetDatabaseConnection();
+      const freshDb = await connectToDatabase();
+      return await operation(freshDb);
+    }
+    throw err;
+  }
 }
 
 // Keep export alias for backwards compatibility
@@ -242,17 +289,61 @@ export async function ensurePortalSnapshot(database) {
   return baseline;
 }
 
-export async function resetAllCollections() {
-  const database = await connectToDatabase();
-  const seed = buildSeedCollections();
-  for (const [name, docs] of Object.entries(seed)) {
-    const col = database.collection(name);
-    await col.deleteMany({});
-    if (docs.length > 0) {
-      await col.insertMany(docs);
-    }
+export async function syncNationalLibraryIntoDb(database) {
+  let snapshot;
+  try {
+    snapshot = await fetchNationalLibraryData();
+  } catch (err) {
+    console.warn('Live National Library fetch failed, using baseline cache:', err instanceof Error ? err.message : err);
+    snapshot = { ...BASELINE_NATIONAL_LIBRARY_DATA, syncedAt: new Date().toISOString() };
   }
-  await syncPvpsitIntoMongo(database).catch(() => {});
+  const snapCol = database.collection('portal_snapshots');
+  await snapCol.deleteMany({ id: snapshot.id });
+  await snapCol.insertOne({ ...snapshot });
+  return snapshot;
+}
+
+export async function ensureNationalLibrarySnapshot(database) {
+  const snapCol = database.collection('portal_snapshots');
+  const existing = await snapCol.findOne({ id: 'national-library-of-india' }, { projection: { _id: 0 } });
+  if (existing) return existing;
+  const baseline = { ...BASELINE_NATIONAL_LIBRARY_DATA, syncedAt: new Date().toISOString() };
+  await snapCol.insertOne({ ...baseline });
+  return baseline;
+}
+
+export async function syncExamAlertsIntoDb(database) {
+  const snapshot = await syncOfficialExamPortals();
+  const snapCol = database.collection('portal_snapshots');
+  await snapCol.deleteMany({ id: snapshot.id });
+  await snapCol.insertOne({ ...snapshot });
+  return snapshot;
+}
+
+export async function ensureExamAlertsSnapshot(database) {
+  const snapCol = database.collection('portal_snapshots');
+  const existing = await snapCol.findOne({ id: 'official-exam-alerts' }, { projection: { _id: 0 } });
+  if (existing && Array.isArray(existing.bookGuide) && existing.exams?.[0]?.recommendedBooks) {
+    return existing;
+  }
+  const baseline = buildBaselineExamAlertsSnapshot();
+  await snapCol.deleteMany({ id: 'official-exam-alerts' });
+  await snapCol.insertOne({ ...baseline });
+  return baseline;
+}
+
+export async function resetAllCollections() {
+  await withDatabase(async (database) => {
+    const seed = buildSeedCollections();
+    for (const [name, docs] of Object.entries(seed)) {
+      const col = database.collection(name);
+      await col.deleteMany({});
+      if (docs.length > 0) {
+        await col.insertMany(docs);
+      }
+    }
+    await syncPvpsitIntoMongo(database).catch(() => {});
+  });
 }
 
 export async function closeMongo() {

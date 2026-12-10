@@ -9,6 +9,7 @@ import {
   PrintJob,
   PrintPricingConfig,
   ReadingListItem,
+  ResearchWorkspaceItem,
   StaffMember,
   StudySeat,
 } from '@/types';
@@ -43,6 +44,8 @@ export interface OperationsRepository {
   saveStaff(staff: StaffMember[]): Promise<void>;
   getReadingList(): Promise<ReadingListItem[]>;
   saveReadingList(items: ReadingListItem[]): Promise<void>;
+  getResearchWorkspace(): Promise<ResearchWorkspaceItem[]>;
+  saveResearchWorkspace(items: ResearchWorkspaceItem[]): Promise<void>;
 }
 
 export interface KairoDataStore {
